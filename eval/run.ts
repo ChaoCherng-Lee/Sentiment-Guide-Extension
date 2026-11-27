@@ -3,7 +3,8 @@
 // through the real prompt on a backend (Ollama by default) and reports how
 // well it does against the Spec targets.
 //
-//   npm run eval                          # whole set
+//   npm run eval                          # whole set (~15 min on a laptop)
+//   npm run eval:quick                    # the same ~60 messages every time (~2 min), for iterating
 //   npm run eval -- --category emoji      # one category (or several: emoji,slang)
 //   npm run eval -- --limit 20 --model gemma3:4b
 //   npm run eval -- --backend cloud        # see eval/backends.ts
@@ -36,6 +37,7 @@ import path from "node:path"
 import { parseArgs } from "node:util"
 import { evalBackend } from "./backends"
 import { type Stability, stability } from "./stability"
+import { quickSample } from "./quick"
 import { guessLanguage, unsupportedLanguage } from "../src/analysis/language"
 import { type ChatContext, type ChatMessage, type Sensitivity, SENSITIVITIES, type SuggestionStyle, type Tone, type ToneVerdict } from "../src/analysis/types"
 
@@ -86,6 +88,7 @@ const { values: args } = parseArgs({
     compare:  { type: "boolean", default: false },
     check:    { type: "boolean", default: false },
     repeat:   { type: "string", default: "1" },
+    quick:    { type: "boolean", default: false },
   },
 })
 
@@ -196,6 +199,7 @@ function loadCases(): Case[] {
     const wanted = args.category.split(",")
     cases = cases.filter(c => wanted.includes(c.category))
   }
+  if (args.quick) cases = quickSample(cases)
   if (args.limit) cases = cases.slice(0, Number(args.limit))
   return cases
 }

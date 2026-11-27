@@ -110,11 +110,14 @@ npm test           # unit tests
 npm run test:e2e   # builds, then runs the extension against fixture pages (~5 min): most tests use a
                    # stand-in model, two use your local Ollama
                    # (its own build in .output/chrome-mv3-e2e, with every optional site pre-allowed)
-npm run eval       # tone evaluation on eval/messages.jsonl (needs Ollama running)
+npm run eval       # tone evaluation on eval/messages.jsonl (needs Ollama running; ~15 min)
+npm run eval:quick # the same 65 of them every time (~1.5 min with the model loaded), compared with the last quick run
 ```
 
-Run `npm run eval` before and after any prompt change and include the
-summary line in the commit message. `npm run eval -- --backend cloud`
+Iterate on a prompt with `npm run eval:quick`; its slice leans towards the
+tricky categories, so its numbers are for comparing quick runs with each
+other, not with the Spec targets. Run the full `npm run eval` before and
+after any prompt change and include the summary line in the commit message. `npm run eval -- --backend cloud`
 scores the deployed cloud check instead.
 
 **CI** (`.github/workflows/ci.yml`, GitHub Actions) runs on every push: the
