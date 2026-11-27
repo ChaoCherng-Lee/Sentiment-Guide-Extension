@@ -83,8 +83,14 @@ export interface ToneBackend {
   readIncoming(text: string, opts?: CallOptions): Promise<IncomingAnalysis>
 }
 
-/** One chat call that must answer with JSON matching `format`. */
-export type ChatJSON = (req: { messages: ChatTurn[]; format: object } & CallOptions) => Promise<unknown>
+/**
+ * One chat call that must answer with JSON matching `format`.
+ * `repeatable`: the same question should always get the same answer (no
+ * sampling), so a message's colour doesn't change from one check to the
+ * next. Verdicts and incoming readings ask for it; rewrites don't, because
+ * some variety there is welcome.
+ */
+export type ChatJSON = (req: { messages: ChatTurn[]; format: object; repeatable?: boolean } & CallOptions) => Promise<unknown>
 
 /**
  * An AbortSignal for one call that fires on the caller's signal (a newer

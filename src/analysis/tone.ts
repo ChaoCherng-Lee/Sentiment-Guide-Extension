@@ -17,7 +17,7 @@ export async function judgeTone(
   sensitivity: Sensitivity = "balanced",
   fineExamples: string[] = [],
 ): Promise<ToneVerdict> {
-  const raw = await chat({ ...opts, messages: buildVerdictMessages(text, context, recent, sensitivity, fineExamples), format: VERDICT_SCHEMA })
+  const raw = await chat({ ...opts, messages: buildVerdictMessages(text, context, recent, sensitivity, fineExamples), format: VERDICT_SCHEMA, repeatable: true })
   return verdictFromRaw(raw, text, context, sensitivity)
 }
 

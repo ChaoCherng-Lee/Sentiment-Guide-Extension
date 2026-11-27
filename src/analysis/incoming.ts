@@ -7,7 +7,7 @@ import { INCOMING_SCHEMA, validateIncoming } from "./schema"
 import type { IncomingAnalysis, IncomingReading } from "./types"
 
 export async function readIncoming(chat: ChatJSON, text: string, opts: CallOptions = {}): Promise<IncomingAnalysis> {
-  const raw = await chat({ ...opts, messages: buildIncomingMessages(text), format: INCOMING_SCHEMA })
+  const raw = await chat({ ...opts, messages: buildIncomingMessages(text), format: INCOMING_SCHEMA, repeatable: true })
   return validateIncoming(raw)
 }
 

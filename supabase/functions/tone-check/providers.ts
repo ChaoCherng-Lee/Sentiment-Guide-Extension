@@ -7,7 +7,10 @@
 
 import type { ChatTurn } from "../_shared/analysis/prompts.ts"
 
-export type CallModel = (messages: ChatTurn[], schema: object, signal: AbortSignal) => Promise<unknown>
+/** `temperature`: 0 for verdicts and readings (same message, same answer), a little more for rewrites */
+export type CallModel = (messages: ChatTurn[], schema: object, signal: AbortSignal, temperature?: number) => Promise<unknown>
+
+export const DEFAULT_TEMPERATURE = 0.2
 
 export interface ProviderConfig {
   provider: string
@@ -32,7 +35,7 @@ function split(messages: ChatTurn[]) {
  * the right shape.
  */
 export function anthropic(apiKey: string, model = DEFAULT_ANTHROPIC_MODEL, fetchImpl: typeof fetch = fetch): CallModel {
-  return async (messages, schema, signal) => {
+  return async (messages, schema, signal, temperature = DEFAULT_TEMPERATURE) => {
     const { system, rest } = split(messages)
     const res = await fetchImpl("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -44,7 +47,7 @@ export function anthropic(apiKey: string, model = DEFAULT_ANTHROPIC_MODEL, fetch
       body: JSON.stringify({
         model,
         max_tokens: 1024,
-        temperature: 0.2,
+        temperature,
         system,
         messages: rest,
         tools: [{ name: "answer", description: "Give your answer.", input_schema: schema }],
@@ -62,13 +65,13 @@ export function anthropic(apiKey: string, model = DEFAULT_ANTHROPIC_MODEL, fetch
 
 /** Any OpenAI-compatible chat completions API that supports JSON-schema output. */
 export function openaiCompatible(apiKey: string, baseUrl: string, model: string, fetchImpl: typeof fetch = fetch): CallModel {
-  return async (messages, schema, signal) => {
+  return async (messages, schema, signal, temperature = DEFAULT_TEMPERATURE) => {
     const res = await fetchImpl(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
         model,
-        temperature: 0.2,
+        temperature,
         messages: messages.map(m => ({ role: m.role, content: m.content })),
         response_format: { type: "json_schema", json_schema: { name: "answer", schema } },
       }),

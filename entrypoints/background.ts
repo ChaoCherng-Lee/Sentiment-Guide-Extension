@@ -15,6 +15,8 @@ import { applyLearned } from "../src/analysis/tone"
 import { examplesFor, rememberFine, similarExamples } from "../src/settings/fine-examples"
 import { OLLAMA_HOSTS } from "../src/analysis/ollama"
 import { CancelledError, type Priority, RequestQueue } from "../src/analysis/queue"
+import { VerdictCache, verdictKey } from "../src/analysis/verdict-cache"
+import type { ToneVerdict } from "../src/analysis/types"
 import {
   flushUploads, isPaired, logAcceptance, logEvent, pairWithCode, supabaseConfigured, unlinkAndDelete,
 } from "../src/backend/supabase"
@@ -45,6 +47,8 @@ export default defineBackground(() => {
   console.log("Sentiment Guide: background worker started")
 
   const queue = new RequestQueue(1)
+  /** Same message, same verdict (in memory only; see verdict-cache.ts) */
+  const verdicts = new VerdictCache<ToneVerdict>()
   let warming: Promise<void> | null = null
 
   allowOllamaRequests()
@@ -154,6 +158,7 @@ export default defineBackground(() => {
    */
   async function deleteEverything() {
     queue.cancelAll("paused")
+    verdicts.clear()
     await browser.storage.local.clear()
     await browser.storage.sync.clear()
     // Setup has been done: don't reopen it, just start from the defaults
@@ -181,7 +186,7 @@ export default defineBackground(() => {
 
   async function applyPowerState(s: Settings) {
     const active = isActive(s)
-    if (!active) queue.cancelAll("paused")
+    if (!active) { queue.cancelAll("paused"); verdicts.clear() }
 
     await browser.action.setBadgeText({ text: !s.enabled ? "OFF" : active ? "" : "II" })
     await browser.action.setBadgeBackgroundColor({ color: "#6b7280" })
@@ -301,17 +306,36 @@ export default defineBackground(() => {
   async function checkTone(msg: MessageOf<"CHECK_TONE">): Promise<Responses["CHECK_TONE"]> {
     const skip = await languageSkip(msg.text)
     if (skip) return skip
-    const { sensitivity } = await getSettings()
+    const settings = await getSettings()
+    const { sensitivity } = settings
     // Messages like this one the user said were fine here (stored on this computer)
     const similar = msg.scope ? similarExamples(await examplesFor(msg.scope), msg.text) : []
+    /** Everything the verdict depends on, for this backend */
+    const inputs = async (backend: ToneBackend) => {
+      const recent = await allowedRecent(msg.recent, backend)
+      // The examples are the user's own past messages: only to an AI on this computer
+      const fineExamples = backend.local ? similar.map(s => s.text) : []
+      const key = verdictKey({
+        backend: backend.id, model: settings.model, sensitivity, text: msg.text,
+        context: msg.context, recent, fineExamples: [...fineExamples, `learned:${similar.length}`],
+      })
+      return { recent, fineExamples, key }
+    }
+
+    // Asked before with exactly the same inputs: the same answer, straight away
+    if (isActive(settings)) {
+      const known = verdicts.get((await inputs(backendFor(settings.backend))).key)
+      if (known) return { ok: true, verdict: known }
+    }
+
     const started = Date.now()
     const res = await runModelCall("outgoing:" + msg.sessionId, async (backend, signal, timeoutMs) => {
-      const verdict = await backend.judge(msg.text, msg.context, await allowedRecent(msg.recent, backend), {
-        signal, timeoutMs, sensitivity,
-        // The examples are the user's own past messages: only to an AI on this computer
-        fineExamples: backend.local ? similar.map(s => s.text) : [],
-      })
-      return applyLearned(verdict, similar.length)
+      const { recent, fineExamples, key } = await inputs(backend)
+      const verdict = applyLearned(await backend.judge(msg.text, msg.context, recent, {
+        signal, timeoutMs, sensitivity, fineExamples,
+      }), similar.length)
+      verdicts.set(key, verdict)
+      return verdict
     })
     if (res.ok) diag({ kind: "check", backend: (await getSettings()).backend, ms: Date.now() - started })
     return res.ok ? { ok: true, verdict: res.value } : res

@@ -58,12 +58,25 @@ export interface ChatOptions {
   messages: ChatTurn[]
   /** JSON schema the reply must match (structured outputs). */
   format?: object
+  /** Same question, same answer: greedy decoding with a fixed seed (see ChatJSON) */
+  repeatable?: boolean
   signal?: AbortSignal
   timeoutMs?: number
 }
 
+/** Fixed seed for repeatable calls; any number works, it only has to stay the same. */
+export const REPEATABLE_SEED = 7
+
+/**
+ * Repeatable calls (verdicts) decode greedily with a fixed seed, so the same
+ * message gets the same colour every time. Rewrites keep a little variety.
+ */
+export function samplingOptions(repeatable: boolean): { temperature: number; seed?: number } {
+  return repeatable ? { temperature: 0, seed: REPEATABLE_SEED } : { temperature: 0.2 }
+}
+
 /** One non-streaming chat call. Returns the parsed JSON reply. */
-export async function chatJSON({ model, messages, format, signal, timeoutMs = 60_000 }: ChatOptions): Promise<unknown> {
+export async function chatJSON({ model, messages, format, repeatable = false, signal, timeoutMs = 60_000 }: ChatOptions): Promise<unknown> {
   const callAbort = callSignal({ signal, timeoutMs })
   const res = await request("/api/chat", {
     method:  "POST",
@@ -74,7 +87,7 @@ export async function chatJSON({ model, messages, format, signal, timeoutMs = 60
       format,
       stream:     false,
       keep_alive: KEEP_ALIVE,
-      options:    { temperature: 0.2 },
+      options:    samplingOptions(repeatable),
     }),
     signal: callAbort,
   })
