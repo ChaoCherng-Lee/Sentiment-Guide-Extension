@@ -162,10 +162,13 @@ def main() -> None:
                 target=run_camera, args=(read, landmarker, tracker, companion.lock, stop),
                 kwargs={"debug": args.debug}, daemon=True,
             ).start()
-            print("Camera on: keep a relaxed face for the first 10 seconds while it learns your resting face.")
+            print("Camera on: keep a relaxed face for the first 10 seconds while it learns your resting face.", flush=True)
 
-        server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(companion, args.extension_id))
-        print(f"Sentiment Guide companion on http://127.0.0.1:{args.port} · robot: {robot.name} · camera: {args.camera}")
+        try:
+            server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(companion, args.extension_id))
+        except OSError as err:
+            raise SystemExit(f"Port {args.port} is busy ({err.strerror}). Is the companion already running?")
+        print(f"Sentiment Guide companion on http://127.0.0.1:{args.port} · robot: {robot.name} · camera: {args.camera}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
