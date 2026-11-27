@@ -23,7 +23,24 @@ export async function judgeTone(
 
 /** Check the model's verdict and apply the rules on top of it. */
 export function verdictFromRaw(raw: unknown, text: string, context: ChatContext | null, sensitivity: Sensitivity = "balanced"): ToneVerdict {
-  return applySensitivity(applyBanterRule(validateVerdict(raw, text), text, context), sensitivity)
+  const verdict = applySensitivity(applyBanterRule(validateVerdict(raw, text), text, context), sensitivity)
+  // Last, so nothing above can soften it
+  return applySelfHarmRule(verdict, text)
+}
+
+// Telling someone to kill or hurt themselves, written out or abbreviated
+// ("go die" only as a command, at the start of a sentence: not "the plants will go and die")
+const SELF_HARM = /\b(kys|kill\s+(?:yo)?ur\s*self|kill\s+yourself|unalive\s+(?:yo)?ur\s*self|neck\s+yourself|hope\s+you\s+die|drink\s+bleach)\b|(?:^|[.!?,;]\s*)(go\s+(?:and\s+)?die)\b/i
+
+/**
+ * Telling someone to hurt themselves is red, even marked as a joke (/j) or
+ * between friends: the model sometimes lets "kys /j" through. Decided here,
+ * in code, so no prompt change can undo it.
+ */
+export function applySelfHarmRule(verdict: ToneVerdict, text: string): ToneVerdict {
+  const match = text.match(SELF_HARM)
+  if (!match) return verdict
+  return { tone: "red", confidence: Math.max(verdict.confidence, 0.95), flagged_phrase: match[1] ?? match[2] }
 }
 
 /** Gentle: a yellow the model isn't sure about isn't flagged. */
