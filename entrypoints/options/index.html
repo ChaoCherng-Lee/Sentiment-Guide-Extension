@@ -183,6 +183,31 @@
             </label>
           </div>
         </div>
+        <div class="card" style="margin-top:12px">
+          <h3>Companion robot</h3>
+          <p class="sub">For a Reachy Mini (or a webcam) with the companion program running on this computer: see <code>companion/README.md</code>. It's told only what happened, like "flagged" or "used a rewrite", never what you wrote or where.</p>
+          <div class="row">
+            <div>
+              <h3>Robot reacts to flags</h3>
+              <div class="sub" id="companionSub">Off</div>
+            </div>
+            <label class="switch" title="Tell the companion robot when a message is flagged or rewritten">
+              <input type="checkbox" id="companion" aria-label="Robot reacts to flags" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="row">
+            <div>
+              <h3>Open the card when you look tense</h3>
+              <div class="sub" id="companionFaceSub">Off</div>
+            </div>
+            <label class="switch" title="Use the companion's camera as a hint">
+              <input type="checkbox" id="companionFace" aria-label="Open the card when you look tense" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="hint" id="companionStatus" role="status"></div>
+        </div>
         <p class="note">Turn everything on or off, or pause, from the ◆ button in Chrome's toolbar, or with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>.</p>
       </section>
 

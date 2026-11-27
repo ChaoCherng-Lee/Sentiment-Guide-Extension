@@ -16,6 +16,7 @@ import { examplesFor, rememberFine, similarExamples } from "../src/settings/fine
 import { OLLAMA_HOSTS } from "../src/analysis/ollama"
 import { CancelledError, type Priority, RequestQueue } from "../src/analysis/queue"
 import { VerdictCache, verdictKey } from "../src/analysis/verdict-cache"
+import { type CompanionEvent, companionHealth, looksTense, readWriterState, sendCompanionEvent } from "../src/companion/client"
 import type { ToneVerdict } from "../src/analysis/types"
 import {
   flushUploads, isPaired, logAcceptance, logEvent, pairWithCode, supabaseConfigured, unlinkAndDelete,
@@ -90,11 +91,12 @@ export default defineBackground(() => {
         diag({ kind: "adapter-broken", adapter: msg.adapter })
         return false
       case "UPDATE_ACCEPTANCE":
-        if (msg.accepted) { recordWeek("accepted", msg.eventId); diag({ kind: "accepted" }) }
+        if (msg.accepted) { recordWeek("accepted", msg.eventId); diag({ kind: "accepted" }); companion("accepted") }
         if (FAMILY) getSettings().then(s => logAcceptance(msg.eventId, msg.accepted, isActive(s)))
         return false
       case "FINE_FEEDBACK":
         recordWeek("fine", msg.eventId)
+        companion("fine")
         recordFine(msg.tone, msg.reason)
         diag({ kind: "fine", reason: msg.reason })
         if (msg.snippet && msg.scope) rememberFine(msg.scope, msg.snippet)
@@ -113,6 +115,12 @@ export default defineBackground(() => {
         return true
       case "DELETE_EVERYTHING":
         deleteEverything().then(() => sendResponse(true), () => sendResponse(false))
+        return true
+      case "COMPANION_EVENT":
+        if (msg.kind === "sent-anyway") companion("sent-anyway")
+        return false
+      case "COMPANION_STATUS":
+        companionHealth().then(sendResponse)
         return true
       case "OPEN_PAGE":
         if (msg.page === "settings") browser.runtime.openOptionsPage()
@@ -163,6 +171,21 @@ export default defineBackground(() => {
     await browser.storage.sync.clear()
     // Setup has been done: don't reopen it, just start from the defaults
     await browser.storage.local.set({ onboardingDone: true })
+  }
+
+  /** Tells the companion robot what happened, only when the person turned it on. Never any text. */
+  function companion(kind: CompanionEvent) {
+    getSettings().then(s => { if (s.companion && isActive(s)) return sendCompanionEvent(kind) }).catch(() => {})
+  }
+
+  /**
+   * The companion's camera hint (opt-in): for a yellow flag only, whether the
+   * writer looks tense, so its card opens straight away. Never sent to any
+   * AI and never changes the verdict.
+   */
+  async function writerHint(verdict: ToneVerdict): Promise<{ writerTense?: true }> {
+    if (verdict.tone !== "yellow" || !(await getSettings()).companionFace) return {}
+    return looksTense(await readWriterState()) ? { writerTense: true } : {}
   }
 
   /** Counts one event, only when the person turned diagnostics on */
@@ -325,7 +348,7 @@ export default defineBackground(() => {
     // Asked before with exactly the same inputs: the same answer, straight away
     if (isActive(settings)) {
       const known = verdicts.get((await inputs(backendFor(settings.backend))).key)
-      if (known) return { ok: true, verdict: known }
+      if (known) return { ok: true, verdict: known, ...(await writerHint(known)) }
     }
 
     const started = Date.now()
@@ -338,7 +361,7 @@ export default defineBackground(() => {
       return verdict
     })
     if (res.ok) diag({ kind: "check", backend: (await getSettings()).backend, ms: Date.now() - started })
-    return res.ok ? { ok: true, verdict: res.value } : res
+    return res.ok ? { ok: true, verdict: res.value, ...(await writerHint(res.value)) } : res
   }
 
   async function getAdvice(msg: MessageOf<"GET_ADVICE">): Promise<Responses["GET_ADVICE"]> {
@@ -351,6 +374,7 @@ export default defineBackground(() => {
     if (verdict.tone !== "green" && !msg.trial) {
       recordWeek("flagged", msg.eventId)
       diag({ kind: "flag", tone: verdict.tone, site: siteKind(msg.platform) })
+      companion(verdict.tone === "red" ? "flag-red" : "flag-yellow")
       // What a parent may see: no text, no contact (Plan 5.2). Family edition only.
       if (FAMILY) logEvent({
         id:         msg.eventId,

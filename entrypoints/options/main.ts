@@ -12,6 +12,7 @@ import { BACKEND_IDS, type BackendId } from "../../src/analysis/backend"
 import type { Sensitivity, SuggestionStyle } from "../../src/analysis/types"
 import { type AIStatus, sendMessage } from "../../src/messaging"
 import { OPTIONAL_SITES, type OptionalSite } from "../../src/platforms/sites"
+import { COMPANION_ORIGINS } from "../../src/companion/client"
 import {
   getSettings, isSiteDisabled, setSiteDisabled, type Settings, subscribeSettings, updateSettings,
 } from "../../src/settings/store"
@@ -75,6 +76,17 @@ function renderGeneral(s: Settings) {
     ? "On — pressing Send on a red message shows the card first. Send anyway is one click, or Ctrl+Enter"
     : "Off — messages always send straight away"
 
+  $<HTMLInputElement>("companion").checked = s.companion
+  $("companionSub").textContent = s.companion
+    ? "On — the robot reacts when a message is flagged, and when you use a kinder version"
+    : "Off"
+  $<HTMLInputElement>("companionFace").checked = s.companionFace
+  $("companionFaceSub").textContent = s.companionFace
+    ? "On — a yellow flag opens its card straight away when the camera says you look tense. The camera only ever says calm or tense, on this computer; it never changes what's flagged"
+    : "Off — the camera isn't used"
+  if (s.companion || s.companionFace) showCompanionStatus()
+  else $("companionStatus").textContent = ""
+
   $<HTMLInputElement>("incomingAnalysis").checked = s.incomingAnalysis
   $("incomingSub").textContent = s.incomingAnalysis
     ? "On — a dot shows how a new message probably reads, when it isn't obvious"
@@ -97,6 +109,28 @@ $<HTMLInputElement>("pauseRedSends").addEventListener("change", e =>
   updateSettings({ pauseRedSends: (e.target as HTMLInputElement).checked }))
 $<HTMLInputElement>("incomingAnalysis").addEventListener("change", e =>
   updateSettings({ incomingAnalysis: (e.target as HTMLInputElement).checked }))
+
+// ── Companion robot (src/companion) ─────────────────────────────────────────
+
+for (const key of ["companion", "companionFace"] as const) {
+  $<HTMLInputElement>(key).addEventListener("change", async e => {
+    const input = e.target as HTMLInputElement
+    // Must run straight from the click: Chrome only shows the prompt for a user gesture
+    if (input.checked && !(await browser.permissions.request({ origins: COMPANION_ORIGINS }))) {
+      input.checked = false
+      $("companionStatus").textContent = "Chrome wasn't allowed to reach the companion program, so it stays off."
+      return
+    }
+    await updateSettings({ [key]: input.checked })
+  })
+}
+
+async function showCompanionStatus() {
+  const health = await sendMessage({ type: "COMPANION_STATUS" })
+  $("companionStatus").textContent = health
+    ? `Companion running · robot: ${health.robot === "console" ? "none (printing only)" : health.robot} · camera ${health.camera ? "on" : "off"}`
+    : "The companion program isn't running. Start it with: python companion/server.py"
+}
 
 // ── Sites ───────────────────────────────────────────────────────────────────
 

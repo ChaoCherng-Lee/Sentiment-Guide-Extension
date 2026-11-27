@@ -17,6 +17,8 @@ A Chrome extension that analyses tone as you type — on WhatsApp Web, Instagram
 - **Keeps working when a site changes** — if WhatsApp, Instagram or Gmail change their pages so a chat is open but its message box isn't recognised, the box you write in is checked the generic way instead
 - **Opt-in diagnostics** *(off by default; Settings → Privacy)* — anonymous daily counts (checks, flags, how long checks took, which AI, the kind of site) and "a site stopped working" reports. Never what you write, never which sites
 - **Works from the keyboard** — **Alt+↓** in the message box moves into the card, the arrow keys pick a rewrite, **Tab** goes on to use it, and **Escape** goes back to writing. A newly flagged message is announced to screen readers
+- **Same message, same answer** — the quick check doesn't sample (temperature 0, fixed seed on Ollama), and the worker remembers recent verdicts in memory, so identical text never flips between green and yellow. `npm run eval -- --repeat 3` measures how steady a backend is
+- **Companion robot** *(opt-in, off by default)* — with the companion program in `companion/` running, a Reachy Mini reacts when a message is flagged and when you use a kinder version. With a camera on, a yellow flag opens its card straight away while you look tense. Only "what happened" goes to it, never text; only calm / tense comes back, never to any AI. See [companion/README.md](companion/README.md)
 - **Privacy tab** — says, for the AI you use, what leaves this computer (nothing on this computer; just the message being checked with the cloud check), and **Delete everything** clears all it keeps here: settings, the weekly tally, what "It's fine" taught it and your answers about chats
 - **Stays out of sensitive places** — password, card, one-time-code and address fields, and anything in a login form, are never checked. Banking, health and government websites are off until you turn them on from the badge's menu
 - **Private by default** — with Chrome's built-in AI or Ollama, messages never leave your device; with the cloud check, each message is checked and forgotten, and the chat around it stays on your device. Your profile stays on-device only. Sharing with a parent's dashboard is optional: it needs a Supabase project configured at build time *and* the child entering their parent's pairing code
@@ -93,7 +95,9 @@ See [CHANGES.md](CHANGES.md) for what is new compared with the original extensio
 | `src/engine/` | `ComposeSession` (one per compose box) and the engine that wires everything |
 | `src/ui/` | Suggestion card, highlight, context form, status badge (Shadow DOM); `box-text.ts` reads and measures text in textareas and rich editors alike |
 | `src/settings/` | Typed settings and per-chat data (`store.ts`); the private weekly tally (`week.ts`) |
-| `eval/` | Labelled messages and the tone evaluation runner |
+| `eval/` | Labelled messages and the tone evaluation runner (`stability.ts`: the `--repeat` report) |
+| `src/companion/` | Client for the companion program (robot events, the camera's calm / tense hint) |
+| `companion/` | The companion program itself (Python): Reachy Mini gestures, MediaPipe face blendshapes → calm / tense |
 | `dashboard/` | Parent dashboard: a separate React web app reading the shared counts (see `dashboard/README.md`) |
 | `supabase/migrations/` | Database schema and rules for parent sharing (apply in order with `supabase db push`) |
 | `test/` | Unit tests (Vitest), database-rule tests (`test/db/`, the real migrations in PGlite) and end-to-end tests (Playwright + fixture pages) |

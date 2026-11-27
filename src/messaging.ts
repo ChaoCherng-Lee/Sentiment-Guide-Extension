@@ -5,6 +5,7 @@ import type {
   ChatContext, ChatMessage, IncomingAnalysis, SuggestionStyle, ToneAdvice, ToneVerdict,
 } from "./analysis/types"
 import type { FineReason } from "./settings/feedback"
+import type { CompanionHealth } from "./companion/client"
 
 export type PairResult = "ok" | "invalid" | "too_many" | "not_configured" | "error"
 
@@ -61,6 +62,10 @@ export type Message =
   | { type: "DELETE_EVERYTHING" }
   /** Open an extension page from a content script (they can't open tabs themselves). */
   | { type: "OPEN_PAGE"; page: "setup" | "settings" }
+  /** "Send anyway" on a held message, for the companion robot (opt-in). No text. */
+  | { type: "COMPANION_EVENT"; kind: "sent-anyway" }
+  /** Settings asks whether the companion program is running. */
+  | { type: "COMPANION_STATUS" }
 
 /**
  * Why a check produced no result. "cancelled" means a newer check replaced
@@ -99,7 +104,8 @@ export function setupNeeded(state: BackendState): "offline" | "no-model" | null 
 }
 
 export interface Responses {
-  CHECK_TONE: ModelResponse<{ verdict: ToneVerdict }>
+  /** writerTense: the companion's camera says the writer looks tense (opt-in), so a yellow flag opens its card */
+  CHECK_TONE: ModelResponse<{ verdict: ToneVerdict; writerTense?: boolean }>
   GET_ADVICE: ModelResponse<{ advice: ToneAdvice }>
   READ_INCOMING: ModelResponse<{ analysis: IncomingAnalysis }>
   UPDATE_ACCEPTANCE: void
@@ -112,6 +118,8 @@ export interface Responses {
   ADAPTER_BROKEN: void
   OPEN_PAGE: void
   DELETE_EVERYTHING: boolean
+  COMPANION_EVENT: void
+  COMPANION_STATUS: CompanionHealth | null
 }
 
 export type MessageOf<T extends Message["type"]> = Extract<Message, { type: T }>

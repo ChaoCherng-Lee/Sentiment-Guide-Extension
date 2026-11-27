@@ -44,6 +44,10 @@ export interface Settings {
   chatContextOffered: boolean
   /** Explain how received messages probably read. Off until the user opts in. */
   incomingAnalysis: boolean
+  /** Tell the companion robot (Reachy) when a message is flagged or rewritten (src/companion). Off by default. */
+  companion: boolean
+  /** Use the companion's camera hint: a yellow flag opens the card when you look tense. Off by default. */
+  companionFace: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -61,6 +65,8 @@ export const DEFAULT_SETTINGS: Settings = {
   chatContext: false,
   chatContextOffered: false,
   incomingAnalysis: false,
+  companion: false,
+  companionFace: false,
 }
 
 /** chrome.storage.sync caps an item at 8 KB — keep the newest chats only. */

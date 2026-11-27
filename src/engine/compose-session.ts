@@ -265,11 +265,12 @@ export class ComposeSession {
     }
 
     // Flag it straight away, then fill in the explanation and rewrite.
-    // Red opens the card now; yellow waits until the user looks (badge or hover).
+    // Red opens the card now; yellow waits until the user looks (badge or
+    // hover), unless the companion's camera says the writer looks tense (opt-in).
     this.flag    = { text, verdict, style: this.deps.style(), advice: null, applied: new Set(), recent }
     this.eventId = crypto.randomUUID()
     this.highlighter.show(verdict.flagged_phrase, verdict.tone)
-    if (verdict.tone === "red") this.showPopup()
+    if (verdict.tone === "red" || res.writerTense) this.showPopup()
     else if (this.popupOpen) this.deps.popup.hide()
     this.fetchAdvice(this.flag, conv)
   }
@@ -365,6 +366,7 @@ export class ComposeSession {
   /** "Send anyway" on a held send. */
   private sendAnyway() {
     this.reportAcceptance(false)
+    sendMessage({ type: "COMPANION_EVENT", kind: "sent-anyway" })
     this.ignored.add(this.text)
     this.clearUI()
     this.deps.adapter.sendNow?.(this.box)
