@@ -115,13 +115,19 @@ $<HTMLInputElement>("incomingAnalysis").addEventListener("change", e =>
 for (const key of ["companion", "companionFace"] as const) {
   $<HTMLInputElement>(key).addEventListener("change", async e => {
     const input = e.target as HTMLInputElement
-    // Must run straight from the click: Chrome only shows the prompt for a user gesture
-    if (input.checked && !(await browser.permissions.request({ origins: COMPANION_ORIGINS }))) {
+    try {
+      // Must run straight from the click: Chrome only shows the prompt for a user gesture
+      if (input.checked && !(await browser.permissions.request({ origins: COMPANION_ORIGINS }))) {
+        input.checked = false
+        $("companionStatus").textContent = "Chrome wasn't allowed to reach the companion program, so it stays off."
+        return
+      }
+      await updateSettings({ [key]: input.checked })
+    } catch (err) {
+      // Say why instead of leaving the switch half on
       input.checked = false
-      $("companionStatus").textContent = "Chrome wasn't allowed to reach the companion program, so it stays off."
-      return
+      $("companionStatus").textContent = `Couldn't turn it on: ${err instanceof Error ? err.message : String(err)}`
     }
-    await updateSettings({ [key]: input.checked })
   })
 }
 
@@ -224,31 +230,35 @@ async function renderSharing() {
   $("sharingOn").hidden       = !s?.paired
 }
 
-// Pairing only unlocks once the child has read what's shared and agreed
-$("consent").addEventListener("change", e => {
-  const agreed = (e.target as HTMLInputElement).checked
-  $<HTMLInputElement>("pairCode").disabled = !agreed
-  $<HTMLButtonElement>("pairBtn").disabled = !agreed
-})
+// Only in the family edition: otherwise the section was removed above, and
+// looking its buttons up would stop the rest of this page from loading
+if (FAMILY) {
+  // Pairing only unlocks once the child has read what's shared and agreed
+  $("consent").addEventListener("change", e => {
+    const agreed = (e.target as HTMLInputElement).checked
+    $<HTMLInputElement>("pairCode").disabled = !agreed
+    $<HTMLButtonElement>("pairBtn").disabled = !agreed
+  })
 
-$("unlinkBtn").addEventListener("click", async () => {
-  if (!confirm("Stop sharing with your parent and delete everything that was shared?")) return
-  const out = $("unlinkStatus")
-  out.textContent = "Deleting…"
-  const ok = await sendMessage({ type: "UNLINK_AND_DELETE" })
-  out.textContent = ok ? "" : "Couldn't reach the server, so nothing was deleted yet. Try again when you're online."
+  $("unlinkBtn").addEventListener("click", async () => {
+    if (!confirm("Stop sharing with your parent and delete everything that was shared?")) return
+    const out = $("unlinkStatus")
+    out.textContent = "Deleting…"
+    const ok = await sendMessage({ type: "UNLINK_AND_DELETE" })
+    out.textContent = ok ? "" : "Couldn't reach the server, so nothing was deleted yet. Try again when you're online."
+    renderSharing()
+  })
+
+  $("pairBtn").addEventListener("click", async () => {
+    const out = $("pairStatus")
+    out.textContent = "Linking…"
+    const result = await sendMessage({ type: "PAIR", code: $<HTMLInputElement>("pairCode").value.trim() })
+    out.textContent = !result || result === "ok" ? "" : PAIR_ERRORS[result]
+    renderSharing()
+  })
+
   renderSharing()
-})
-
-$("pairBtn").addEventListener("click", async () => {
-  const out = $("pairStatus")
-  out.textContent = "Linking…"
-  const result = await sendMessage({ type: "PAIR", code: $<HTMLInputElement>("pairCode").value.trim() })
-  out.textContent = !result || result === "ok" ? "" : PAIR_ERRORS[result]
-  renderSharing()
-})
-
-if (FAMILY) renderSharing()
+}
 
 // ── The AI ──────────────────────────────────────────────────────────────────
 
