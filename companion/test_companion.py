@@ -32,6 +32,14 @@ class TensionTest(unittest.TestCase):
         self.assertGreater(tension(TENSE), 0.3)
         self.assertLessEqual(tension({k: 1.0 for k in TENSE}), 1.0)
 
+    def test_one_part_of_the_face_is_enough(self):
+        # A frown on its own, with nothing else moving, must get past "tense"
+        self.assertGreater(tension({"browDownLeft": 0.4, "browDownRight": 0.4}), AffectTracker().enter)
+
+    def test_disgust_counts(self):
+        self.assertGreater(tension({"noseSneerLeft": 0.4, "noseSneerRight": 0.4}), AffectTracker().enter)
+        self.assertGreater(tension({"mouthUpperUpLeft": 0.5, "mouthUpperUpRight": 0.5}), AffectTracker().enter)
+
     def test_a_smile_eases_it(self):
         self.assertLess(tension({**TENSE, "mouthSmileLeft": 1, "mouthSmileRight": 1}), tension(TENSE))
 
@@ -47,7 +55,7 @@ class TrackerTest(unittest.TestCase):
     def test_tense_only_when_it_lasts_then_calm_again(self):
         tr = AffectTracker()
         t = feed(tr, 0, 11, RELAXED)
-        t = feed(tr, t, 1, TENSE)                # a passing frown
+        t = feed(tr, t, 0.5, TENSE)              # a passing frown
         self.assertEqual(tr.state(t)["state"], "calm")
         t = feed(tr, t, 6, TENSE)                # a lasting one
         self.assertEqual(tr.state(t)["state"], "tense")

@@ -29,7 +29,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Optional
 
-from affect import AffectTracker
+from affect import SENSITIVITY, AffectTracker
 from robot import EVENTS, GestureRunner, make_robot
 
 DEFAULT_PORT = 8765
@@ -132,6 +132,8 @@ def main() -> None:
     p.add_argument("--webcam-index", type=int, default=0)
     p.add_argument("--model", default="face_landmarker.task", help="MediaPipe Face Landmarker model file")
     p.add_argument("--extension-id", help="only accept this extension (from chrome://extensions)")
+    p.add_argument("--sensitivity", choices=list(SENSITIVITY), default="normal",
+                   help="how small a change in your face counts as tense")
     p.add_argument("--debug", action="store_true", help="print the face score once a second, for tuning")
     args = p.parse_args()
 
@@ -156,7 +158,8 @@ def main() -> None:
             landmarker = Landmarker(args.model)
             stack.callback(landmarker.close)
             read = reachy_frames(mini) if args.camera == "reachy" else webcam_frames(args.webcam_index)
-            tracker = AffectTracker()
+            enter, leave = SENSITIVITY[args.sensitivity]
+            tracker = AffectTracker(enter=enter, leave=leave)
             companion.tracker = tracker
             threading.Thread(
                 target=run_camera, args=(read, landmarker, tracker, companion.lock, stop),

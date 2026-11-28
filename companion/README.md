@@ -70,7 +70,8 @@ companion is running.
 
 Options: `--port` (default 8765; the extension expects 8765),
 `--webcam-index`, `--model` (path to `face_landmarker.task`),
-`--extension-id` (accept only your copy of the extension; its id is on
+`--sensitivity low|normal|high` (how small a change in your face counts as
+tense; default normal), `--extension-id` (accept only your copy of the extension; its id is on
 `chrome://extensions`), and `--debug`, which prints the face score once a
 second so you can tune it.
 
@@ -78,7 +79,8 @@ second so you can tune it.
 
 The thresholds in `affect.py` (`enter`, `leave`, `hold_s`) are starting
 guesses, not measured values. Run with `--debug`, write a few calm and a few
-annoyed messages, and watch the score: "tense" should appear when you'd agree
+annoyed messages, and watch the score (each line also names the two parts of
+your face that moved most, e.g. `brow=0.41 squint=0.12`): "tense" should appear when you'd agree
 with it and rarely otherwise. Err on the side of saying calm. A wrong
 "tense" only opens a card early, but it's still annoying.
 

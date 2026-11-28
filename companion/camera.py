@@ -13,6 +13,8 @@ from __future__ import annotations
 import time
 from typing import Callable, Dict, Optional
 
+from affect import cues
+
 
 class Landmarker:
     def __init__(self, model_path: str) -> None:
@@ -81,5 +83,7 @@ def run_camera(read_frame: Callable[[], object], landmarker: Landmarker, tracker
             tracker.update(started, blend)
             if debug and started - last_print >= 1.0:
                 last_print = started
-                print(f"[camera] face={'yes' if blend else 'no '} score={tracker.score:.3f} {tracker.state(started)}", flush=True)
+                strongest = sorted(cues(blend).items(), key=lambda kv: -kv[1])[:2] if blend else []
+                top = " ".join(f"{part}={value:.2f}" for part, value in strongest)
+                print(f"[camera] face={'yes' if blend else 'no '} score={tracker.score:.3f} {top:<22} {tracker.state(started)}", flush=True)
         stop.wait(max(0.0, period - (time.monotonic() - started)))

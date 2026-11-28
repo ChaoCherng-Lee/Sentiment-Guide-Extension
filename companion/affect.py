@@ -20,26 +20,48 @@ from dataclasses import dataclass, field
 from statistics import median
 from typing import Deque, Dict, List, Optional, Tuple
 
-# Cues that tend to come with tension or irritation, and how much each counts
-TENSE_CUES: Dict[str, float] = {
-    "browDownLeft": 1.0, "browDownRight": 1.0,
-    "noseSneerLeft": 1.0, "noseSneerRight": 1.0,
-    "mouthPressLeft": 0.7, "mouthPressRight": 0.7,
-    "mouthFrownLeft": 0.7, "mouthFrownRight": 0.7,
-    "eyeSquintLeft": 0.5, "eyeSquintRight": 0.5,
-    "jawForward": 0.5,
+# Parts of the face that tighten with tension or irritation, the blendshapes
+# that measure each (left and right are averaged), and how much each counts
+TENSE_CUES: Dict[str, Tuple[Tuple[str, ...], float]] = {
+    "brow": (("browDownLeft", "browDownRight"), 1.0),
+    "sneer": (("noseSneerLeft", "noseSneerRight"), 1.0),           # disgust
+    "lip_raise": (("mouthUpperUpLeft", "mouthUpperUpRight"), 0.7),  # disgust, contempt
+    "press": (("mouthPressLeft", "mouthPressRight"), 0.7),
+    "frown": (("mouthFrownLeft", "mouthFrownRight"), 0.7),
+    "squint": (("eyeSquintLeft", "eyeSquintRight"), 0.5),
+    "jaw": (("jawForward",), 0.5),
 }
 # Cues that ease it
-EASE_CUES: Dict[str, float] = {"mouthSmileLeft": 1.0, "mouthSmileRight": 1.0}
+EASE_CUES: Tuple[str, ...] = ("mouthSmileLeft", "mouthSmileRight")
+
+
+def _mean(blend: Dict[str, float], names: Tuple[str, ...]) -> float:
+    return sum(float(blend.get(n, 0.0)) for n in names) / len(names)
+
+
+def cues(blend: Dict[str, float]) -> Dict[str, float]:
+    """How strongly each part of the face is tensed, 0..1 after its weight."""
+    return {part: w * _mean(blend, names) for part, (names, w) in TENSE_CUES.items()}
 
 
 def tension(blend: Dict[str, float]) -> float:
-    """One frame: 0 (relaxed) .. 1 (every tense cue at full strength)."""
-    def weighted(cues: Dict[str, float]) -> float:
-        total = sum(cues.values())
-        return sum(w * float(blend.get(name, 0.0)) for name, w in cues.items()) / total
+    """One frame: 0 (relaxed) .. 1.
 
-    return min(1.0, max(0.0, weighted(TENSE_CUES) - 0.5 * weighted(EASE_CUES)))
+    The strongest part counts fully and the next one half. An average over
+    every cue would bury a real frown: nobody frowns, sneers, squints and
+    pushes their jaw out all at once, so most cues sit near 0 and drag it down.
+    """
+    top = sorted(cues(blend).values(), reverse=True)
+    raw = top[0] + 0.5 * top[1]
+    return min(1.0, max(0.0, raw - 0.5 * _mean(blend, EASE_CUES)))
+
+
+# --sensitivity: smoothed score to become tense, and to be calm again
+SENSITIVITY: Dict[str, Tuple[float, float]] = {
+    "low": (0.30, 0.15),
+    "normal": (0.18, 0.09),
+    "high": (0.10, 0.05),
+}
 
 
 @dataclass
@@ -55,10 +77,10 @@ class AffectTracker:
     """
 
     calibrate_s: float = 10.0
-    half_life_s: float = 2.0
+    half_life_s: float = 1.0
     enter: float = 0.18
-    leave: float = 0.10
-    hold_s: float = 2.0
+    leave: float = 0.09
+    hold_s: float = 1.0
     window_s: float = 5.0
 
     _baseline: Optional[float] = None
