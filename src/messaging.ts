@@ -6,6 +6,7 @@ import type {
 } from "./analysis/types"
 import type { FineReason } from "./settings/feedback"
 import type { CompanionHealth } from "./companion/client"
+import type { PersonBatch } from "./memory/people"
 
 export type PairResult = "ok" | "invalid" | "too_many" | "not_configured" | "error"
 
@@ -21,6 +22,12 @@ export type Message =
       sessionId: string
       /** The chat (hashed id) or "site:" + hostname, for what "It's fine" taught (Plan 9.4) */
       scope?: string
+      /**
+       * Only in a chat with Chat context on, never in incognito: who it's
+       * with and the messages just read, for the per-person memory (Plan 14.2).
+       * Stays on this computer.
+       */
+      person?: PersonBatch
     }
   /** Step 2, for yellow/red verdicts: explanation and kinder rewrite. */
   | {

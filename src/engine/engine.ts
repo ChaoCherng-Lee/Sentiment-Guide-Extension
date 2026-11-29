@@ -4,12 +4,14 @@
 // on / off / pause settings. Each content script just calls startEngine().
 // =============================================================================
 
+import { browser } from "#imports"
 import { loadRemoteSelectors } from "../platforms/remote-selectors"
 import { withFallback } from "../platforms/health"
 import { web } from "../platforms/web"
 import { prepareRecent, RECENT_LIMIT, scrub, truncate } from "../analysis/chat-context"
 import { FINE_EXAMPLE_MAX_CHARS } from "../settings/fine-examples"
-import type { ChatContext, SuggestionStyle } from "../analysis/types"
+import type { ChatContext, Platform, SuggestionStyle } from "../analysis/types"
+import type { PersonBatch } from "../memory/people"
 import { sendMessage, setupNeeded } from "../messaging"
 import type { PlatformAdapter } from "../platforms/types"
 import {
@@ -157,6 +159,23 @@ export function startEngine(siteAdapter: PlatformAdapter) {
     scrub: (text: string) => truncate(scrub(text, [adapter.getConversationTitle()].filter((n): n is string => !!n)), FINE_EXAMPLE_MAX_CHARS),
   }
 
+  /**
+   * The per-person memory (Plan 14.2): only in a chat (never "other
+   * websites", so never sensitive sites), only with Chat context on, never in
+   * incognito. Read and scrubbed here, like the recent messages; the
+   * background keeps them on this computer and never sends them to the cloud.
+   */
+  function memory(): PersonBatch | undefined {
+    if (scope !== "chat" || !conversation.id || !settings.chatContext) return undefined
+    if (browser.extension?.inIncognitoContext) return undefined
+    const name = adapter.getConversationTitle()
+    return {
+      name: name ?? "",
+      platform: adapter.id as Platform,
+      messages: prepareRecent(adapter.getRecentMessages(RECENT_LIMIT), [name]),
+    }
+  }
+
   const chatContext = {
     // Read from the page at check time and scrubbed here, before it leaves the page
     // Never read for the cloud check, which mustn't see other people's messages
@@ -203,6 +222,7 @@ export function startEngine(siteAdapter: PlatformAdapter) {
           else if (outcome.reason === "offline" || outcome.reason === "no-model") setPage({ kind: outcome.reason })
         },
         badge: badgeActions,
+        memory,
         chatContext,
         learning,
         pauseRedSends: () => settings.pauseRedSends,

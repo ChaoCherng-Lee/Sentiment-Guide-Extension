@@ -11,6 +11,7 @@ import { findEmoji, graphemeLength } from "../analysis/emoji"
 import type { ChatContext, ChatMessage, SuggestionStyle, ToneAdvice, ToneVerdict } from "../analysis/types"
 import { type CheckFailure, sendMessage } from "../messaging"
 import type { FineReason } from "../settings/feedback"
+import type { PersonBatch } from "../memory/people"
 import type { PlatformAdapter } from "../platforms/types"
 import { boxText, caretIn, findInBox, phraseRects, placeCaret, type Span } from "../ui/box-text"
 import { caretAfterEdit } from "../ui/dom-range"
@@ -69,6 +70,8 @@ export interface SessionDeps {
     takeOffer(): boolean
     choose(on: boolean): void
   }
+  /** Who this chat is with and the messages on screen, for the per-person memory; undefined when it mustn't remember (Plan 14.2). */
+  memory(): PersonBatch | undefined
 }
 
 /** A flagged message; advice is null until step 2 returns. */
@@ -218,7 +221,7 @@ export class ComposeSession {
     if (this.badge.boxKind !== "flagged") this.badge.setBox({ kind: "checking" })
 
     // Step 1: fast verdict
-    const res = await sendMessage({ type: "CHECK_TONE", text, context: conv.context, recent, sessionId: this.id, scope: this.deps.learning.scope() })
+    const res = await sendMessage({ type: "CHECK_TONE", text, context: conv.context, recent, sessionId: this.id, scope: this.deps.learning.scope(), person: this.deps.memory() })
     this.inFlight = false
     if (res && !res.ok && res.reason === "language" && this.checkText === text) {
       // Said on the badge; the same text isn't sent again (lastText stays)
@@ -315,7 +318,7 @@ export class ComposeSession {
     this.checkingSend = true
     this.badge.setBox({ kind: "checking" })
     const res = await Promise.race([
-      sendMessage({ type: "CHECK_TONE", text, context: conv.context, recent, sessionId: this.id }),
+      sendMessage({ type: "CHECK_TONE", text, context: conv.context, recent, sessionId: this.id, scope: this.deps.learning.scope(), person: this.deps.memory() }),
       new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), SEND_CHECK_TIMEOUT_MS)),
     ]).finally(() => { this.checkingSend = false })
     if (!res?.ok || res.verdict.tone === "green" || !this.deps.isActive() || this.text !== text) {

@@ -28,12 +28,16 @@ import type { ScriptPublicPath } from "wxt/utils/inject-script"
 import { getSettings, isActive, setEnabled, subscribeSettings, type Settings, updateSettings } from "../src/settings/store"
 import { recordFine } from "../src/settings/feedback"
 import { recordWeek } from "../src/settings/week"
+import { type PersonBatch, remember } from "../src/memory/people"
+import { aesCipher, forgetMemoryKey, memoryKey, vault } from "../src/memory/vault"
 
 const RESUME_ALARM          = "resume"
 /** Retry uploads that failed (offline, server down) */
 const UPLOAD_ALARM          = "upload-retry"
 /** Send yesterday's diagnostics, if on (Plan 12.2) */
 const DIAG_ALARM            = "diagnostics"
+/** Daily: drop remembered messages older than 3 days and chats unused for 30 (Plan 14.2) */
+const PEOPLE_ALARM          = "people-cleanup"
 /** Fetch the signed site selectors (Plan 12.3) */
 const SELECTORS_ALARM       = "selectors"
 const SELECTORS_URL         = (import.meta.env.WXT_SELECTORS_URL as string | undefined) ?? ""
@@ -50,6 +54,8 @@ export default defineBackground(() => {
   const queue = new RequestQueue(1)
   /** Same message, same verdict (in memory only; see verdict-cache.ts) */
   const verdicts = new VerdictCache<ToneVerdict>()
+  /** The per-person memory, encrypted on this computer (Plan 14.2) */
+  const people = vault(aesCipher(memoryKey))
   let warming: Promise<void> | null = null
 
   allowOllamaRequests()
@@ -144,9 +150,11 @@ export default defineBackground(() => {
       if (FAMILY && alarm.name === UPLOAD_ALARM) getSettings().then(s => flushUploads(isActive(s)))
       if (alarm.name === DIAG_ALARM) sendDiagnostics()
       if (alarm.name === SELECTORS_ALARM) fetchSelectors()
+      if (alarm.name === PEOPLE_ALARM) people.cleanUp().catch(() => {})
     })
     if (FAMILY) browser.alarms.create(UPLOAD_ALARM, { periodInMinutes: 15 })
     browser.alarms.create(DIAG_ALARM, { periodInMinutes: 6 * 60 })
+    browser.alarms.create(PEOPLE_ALARM, { periodInMinutes: 24 * 60, delayInMinutes: 1 })
     if (SELECTORS_URL && SELECTORS_PUBLIC_KEY) {
       browser.alarms.create(SELECTORS_ALARM, { periodInMinutes: 24 * 60, delayInMinutes: 1 })
     }
@@ -160,7 +168,8 @@ export default defineBackground(() => {
 
   /**
    * Plan 11.3: settings, the weekly tally, "It's fine" counts and what it
-   * taught, per-chat answers, the cloud check's install token and queued
+   * taught, per-chat data and the per-person memory (with its key), the
+   * cloud check's install token and queued
    * uploads. Nothing on any server is touched here (parent sharing has its
    * own "Unlink and delete").
    */
@@ -169,6 +178,7 @@ export default defineBackground(() => {
     verdicts.clear()
     await browser.storage.local.clear()
     await browser.storage.sync.clear()
+    await forgetMemoryKey()
     // Setup has been done: don't reopen it, just start from the defaults
     await browser.storage.local.set({ onboardingDone: true })
   }
@@ -326,10 +336,32 @@ export default defineBackground(() => {
     return language ? { ok: false, reason: "language", language } : null
   }
 
+  /**
+   * Remember what a check in a chat just read (Plan 14.2). The page only sends
+   * it with Chat context on, in a chat, not in incognito; checked again here.
+   * Never leaves this computer.
+   */
+  async function rememberChat(scope: string | undefined, person: PersonBatch | undefined, settings: Settings) {
+    if (!person || !scope || scope.startsWith("site:") || !settings.chatContext || !isActive(settings)) return
+    // One save at a time, so two checks at once can't overwrite each other
+    const save = saving.then(async () => {
+      await people.put(scope, remember(await people.get(scope), person, person.messages, Date.now()))
+    })
+    saving = save.catch(() => {})
+    try {
+      await save
+    } catch (err) {
+      // A memory that can't be saved never stops a check
+      console.log("Sentiment Guide bg: couldn't save the chat memory —", (err as Error).message)
+    }
+  }
+  let saving: Promise<void> = Promise.resolve()
+
   async function checkTone(msg: MessageOf<"CHECK_TONE">): Promise<Responses["CHECK_TONE"]> {
     const skip = await languageSkip(msg.text)
     if (skip) return skip
     const settings = await getSettings()
+    await rememberChat(msg.scope, msg.person, settings)
     const { sensitivity } = settings
     // Messages like this one the user said were fine here (stored on this computer)
     const similar = msg.scope ? similarExamples(await examplesFor(msg.scope), msg.text) : []
