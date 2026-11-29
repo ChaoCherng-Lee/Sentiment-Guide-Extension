@@ -28,7 +28,8 @@ import type { ScriptPublicPath } from "wxt/utils/inject-script"
 import { getSettings, isActive, setEnabled, subscribeSettings, type Settings, updateSettings } from "../src/settings/store"
 import { recordFine } from "../src/settings/feedback"
 import { recordWeek } from "../src/settings/week"
-import { type PersonBatch, remember } from "../src/memory/people"
+import { type PersonBatch, type PersonRecord, remember } from "../src/memory/people"
+import { contextFrom, workOutProfile } from "../src/memory/profile"
 import { aesCipher, forgetMemoryKey, memoryKey, vault } from "../src/memory/vault"
 
 const RESUME_ALARM          = "resume"
@@ -341,18 +342,25 @@ export default defineBackground(() => {
    * it with Chat context on, in a chat, not in incognito; checked again here.
    * Never leaves this computer.
    */
-  async function rememberChat(scope: string | undefined, person: PersonBatch | undefined, settings: Settings) {
-    if (!person || !scope || scope.startsWith("site:") || !settings.chatContext || !isActive(settings)) return
+  async function rememberChat(scope: string | undefined, person: PersonBatch | undefined, settings: Settings): Promise<PersonRecord | null> {
+    if (!person || !scope || scope.startsWith("site:") || !settings.chatContext || !isActive(settings)) return null
     // One save at a time, so two checks at once can't overwrite each other
     const save = saving.then(async () => {
-      await people.put(scope, remember(await people.get(scope), person, person.messages, Date.now()))
+      const now = Date.now()
+      const next = remember(await people.get(scope), person, person.messages, now)
+      // Worked out again from what's remembered (Plan 14.3); with too few
+      // messages left after expiry, the last profile stands
+      const record = { ...next, profile: workOutProfile(next.messages, now) ?? next.profile }
+      await people.put(scope, record)
+      return record
     })
-    saving = save.catch(() => {})
+    saving = save.then(() => {}, () => {})
     try {
-      await save
+      return await save
     } catch (err) {
       // A memory that can't be saved never stops a check
       console.log("Sentiment Guide bg: couldn't save the chat memory —", (err as Error).message)
+      return null
     }
   }
   let saving: Promise<void> = Promise.resolve()
@@ -361,7 +369,10 @@ export default defineBackground(() => {
     const skip = await languageSkip(msg.text)
     if (skip) return skip
     const settings = await getSettings()
-    await rememberChat(msg.scope, msg.person, settings)
+    // What's known about this chat: the remembered profile and mood (Plan
+    // 14.3), else what the page sent (the site, e.g. email)
+    const record = await rememberChat(msg.scope, msg.person, settings)
+    const context = (record && contextFrom(record.profile, record.messages, record.platform, Date.now())) ?? msg.context
     const { sensitivity } = settings
     // Messages like this one the user said were fine here (stored on this computer)
     const similar = msg.scope ? similarExamples(await examplesFor(msg.scope), msg.text) : []
@@ -372,7 +383,7 @@ export default defineBackground(() => {
       const fineExamples = backend.local ? similar.map(s => s.text) : []
       const key = verdictKey({
         backend: backend.id, model: settings.model, sensitivity, text: msg.text,
-        context: msg.context, recent, fineExamples: [...fineExamples, `learned:${similar.length}`],
+        context, recent, fineExamples: [...fineExamples, `learned:${similar.length}`],
       })
       return { recent, fineExamples, key }
     }
@@ -380,20 +391,20 @@ export default defineBackground(() => {
     // Asked before with exactly the same inputs: the same answer, straight away
     if (isActive(settings)) {
       const known = verdicts.get((await inputs(backendFor(settings.backend))).key)
-      if (known) return { ok: true, verdict: known, ...(await writerHint(known)) }
+      if (known) return { ok: true, verdict: known, context, ...(await writerHint(known)) }
     }
 
     const started = Date.now()
     const res = await runModelCall("outgoing:" + msg.sessionId, async (backend, signal, timeoutMs) => {
       const { recent, fineExamples, key } = await inputs(backend)
-      const verdict = applyLearned(await backend.judge(msg.text, msg.context, recent, {
+      const verdict = applyLearned(await backend.judge(msg.text, context, recent, {
         signal, timeoutMs, sensitivity, fineExamples,
       }), similar.length)
       verdicts.set(key, verdict)
       return verdict
     })
     if (res.ok) diag({ kind: "check", backend: (await getSettings()).backend, ms: Date.now() - started })
-    return res.ok ? { ok: true, verdict: res.value, ...(await writerHint(res.value)) } : res
+    return res.ok ? { ok: true, verdict: res.value, context, ...(await writerHint(res.value)) } : res
   }
 
   async function getAdvice(msg: MessageOf<"GET_ADVICE">): Promise<Responses["GET_ADVICE"]> {

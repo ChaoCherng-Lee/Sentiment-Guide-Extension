@@ -84,6 +84,8 @@ interface Flag {
   applied: Set<number>
   /** Chat messages the verdict was given with — the advice uses the same */
   recent: ChatMessage[]
+  /** What was known about the chat for the verdict (the remembered profile, Plan 14.3) — the advice uses the same */
+  context: ChatContext | null
   /** Flagged when Send was pressed, and the send is being held */
   heldSend?: boolean
 }
@@ -270,7 +272,7 @@ export class ComposeSession {
     // Flag it straight away, then fill in the explanation and rewrite.
     // Red opens the card now; yellow waits until the user looks (badge or
     // hover), unless the companion's camera says the writer looks tense (opt-in).
-    this.flag    = { text, verdict, style: this.deps.style(), advice: null, applied: new Set(), recent }
+    this.flag    = { text, verdict, style: this.deps.style(), advice: null, applied: new Set(), recent, context: res.context ?? conv.context }
     this.eventId = crypto.randomUUID()
     this.highlighter.show(verdict.flagged_phrase, verdict.tone)
     if (verdict.tone === "red" || res.writerTense) this.showPopup()
@@ -284,7 +286,7 @@ export class ComposeSession {
       type:        "GET_ADVICE",
       text:        flag.text,
       verdict:     flag.verdict,
-      context:     conv.context,
+      context:     flag.context,
       recent:      flag.recent,
       style:       flag.style,
       eventId:     this.eventId!,
@@ -328,7 +330,7 @@ export class ComposeSession {
     this.badge.setBox({ kind: "flagged", tone: res.verdict.tone })
 
     this.lastText = text
-    this.flag     = { text, verdict: res.verdict, style: this.deps.style(), advice: null, applied: new Set(), recent, heldSend: true }
+    this.flag     = { text, verdict: res.verdict, style: this.deps.style(), advice: null, applied: new Set(), recent, context: res.context ?? conv.context, heldSend: true }
     this.eventId  = crypto.randomUUID()
     this.highlighter.show(res.verdict.flagged_phrase, res.verdict.tone)
     this.showPopup()

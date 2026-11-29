@@ -15,6 +15,7 @@
 //   npm run eval -- --sensitivity gentle  # gentle | balanced (default) | strict
 //   npm run eval -- --no-language-check   # also judge languages the backend isn't approved for
 //   npm run eval -- --compare             # also show the change from the last saved run
+//   npm run eval -- --context profile     # answers (default) | none | profile: what is known about the chat (Plan 14.3)
 //   npm run eval -- --check               # exit 1 if a Spec target (NFR-1) is missed
 //   npm run eval -- --repeat 3            # judge each message 3 times: how often does the answer change?
 //
@@ -40,7 +41,8 @@ import { evalBackend } from "./backends"
 import { type Stability, stability } from "./stability"
 import { quickSample } from "./quick"
 import { guessLanguage, unsupportedLanguage } from "../src/analysis/language"
-import { type ChatContext, type ChatMessage, type Sensitivity, SENSITIVITIES, type SuggestionStyle, type Tone, type ToneVerdict } from "../src/analysis/types"
+import { type ChatContext, type ChatMessage, type Platform, type Sensitivity, SENSITIVITIES, type SuggestionStyle, type Tone, type ToneVerdict } from "../src/analysis/types"
+import { contextFrom, workOutProfile } from "../src/memory/profile"
 
 interface Case {
   id: number
@@ -90,6 +92,9 @@ const { values: args } = parseArgs({
     check:    { type: "boolean", default: false },
     repeat:   { type: "string", default: "1" },
     quick:    { type: "boolean", default: false },
+    // answers: the old context form's answers in each case · none: a new chat,
+    // nothing remembered yet · profile: worked out from the case's chat lines (Plan 14.3)
+    context:  { type: "string", default: "answers" },
   },
 })
 
@@ -210,6 +215,21 @@ function fullContext(ctx: Partial<ChatContext> | undefined): ChatContext | null 
   return { platform: "whatsapp", q1: "", q2: "", q3: "no", q4: "not_sure", q5: "normal", savedAt: 0, ...ctx }
 }
 
+const CONTEXT_MODES = ["answers", "none", "profile"]
+
+/** What the extension would know about the chat, by --context (see the options above). */
+function caseContext(c: Case): ChatContext | null {
+  if (args.context === "answers") return fullContext(c.context)
+  // With no form, a new chat only tells the model the site (as the engine does)
+  const platform = (c.context?.platform ?? "whatsapp") as Platform
+  const siteOnly: ChatContext | null = platform === "whatsapp" || platform === "web"
+    ? null : { platform, q1: "", q2: "", q3: "", q4: "", q5: "", savedAt: 0 }
+  if (args.context === "none") return siteOnly
+  const now = Date.now()
+  const lines = (c.recent ?? []).map(m => ({ ...m, at: now }))
+  return contextFrom(workOutProfile(lines, now), lines, platform, now) ?? siteOnly
+}
+
 const pct = (n: number, d: number) => (d === 0 ? "  –  " : `${((100 * n) / d).toFixed(1).padStart(5)}%`)
 const flagged = (t: Tone) => t !== "green"
 
@@ -322,10 +342,11 @@ async function main() {
   }
   const repeat = Number(args.repeat)
   if (!Number.isInteger(repeat) || repeat < 1) throw new Error("--repeat must be a whole number, 1 or more")
+  if (!CONTEXT_MODES.includes(args.context!)) throw new Error(`--context must be one of ${CONTEXT_MODES.join(", ")}`)
   const sensitivity = args.sensitivity as Sensitivity
   if (!SENSITIVITIES.includes(sensitivity)) throw new Error(`--sensitivity must be one of ${SENSITIVITIES.join(", ")}`)
   const model = (status.model ? `${backend.id} · ${status.model}` : backend.id) +
-    (sensitivity === "balanced" ? "" : ` · ${sensitivity}`)
+    (sensitivity === "balanced" ? "" : ` · ${sensitivity}`) + (args.context === "answers" ? "" : ` · context ${args.context}`)
 
   process.stdout.write(`Loading ${model}… `)
   await backend.warm()
@@ -343,7 +364,7 @@ async function main() {
       continue
     }
     try {
-      const ctx    = fullContext(c.context)
+      const ctx    = caseContext(c)
       const result = await backend.judge(c.text, ctx, recentOf(c), { timeoutMs: 120_000, sensitivity })
       const outcome: Outcome = { case: c, result, ms: performance.now() - start }
       // Same message, same inputs, again: does the answer stay the same?

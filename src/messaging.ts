@@ -112,7 +112,8 @@ export function setupNeeded(state: BackendState): "offline" | "no-model" | null 
 
 export interface Responses {
   /** writerTense: the companion's camera says the writer looks tense (opt-in), so a yellow flag opens its card */
-  CHECK_TONE: ModelResponse<{ verdict: ToneVerdict; writerTense?: boolean }>
+  /** `context`: what the verdict was given with, the chat's profile when one is remembered (Plan 14.3); advice must use the same */
+  CHECK_TONE: ModelResponse<{ verdict: ToneVerdict; writerTense?: boolean; context?: ChatContext | null }>
   GET_ADVICE: ModelResponse<{ advice: ToneAdvice }>
   READ_INCOMING: ModelResponse<{ analysis: IncomingAnalysis }>
   UPDATE_ACCEPTANCE: void
