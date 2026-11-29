@@ -179,19 +179,33 @@ export async function recordIncomingFeedback(reading: IncomingReading, helpful: 
 // -----------------------------------------------------------------------------
 
 export interface ChatData {
-  context?: ChatContext
   /** Style chosen for this chat in the suggestion popup. */
   style?: SuggestionStyle
 }
 
 /**
- * Style for a chat: the one picked for it, else Formal if the context form
- * says the chat is formal, else the site's default (Gmail: formal), else
- * the user's default.
+ * The context form is gone (Plan 14.4): its answers, kept in chat_* records
+ * before, are removed on update. The per-person memory replaces them.
  */
-export function resolveStyle(settings: Settings, chat: ChatData, siteDefault?: SuggestionStyle): SuggestionStyle {
+export async function dropOldContextAnswers() {
+  const all = await browser.storage.local.get(null)
+  const updates: Record<string, ChatData> = {}
+  for (const [key, value] of Object.entries(all)) {
+    if (!key.startsWith("chat_") || !value || typeof value !== "object" || !("context" in value)) continue
+    const { context: _old, ...rest } = value as ChatData & { context?: unknown }
+    updates[key] = rest
+  }
+  if (Object.keys(updates).length) await browser.storage.local.set(updates)
+}
+
+/**
+ * Style for a chat: the one picked for it, else Formal if the remembered
+ * profile says the chat is formal (Plan 14.3), else the site's default
+ * (Gmail: formal), else the user's default.
+ */
+export function resolveStyle(settings: Settings, chat: ChatData, siteDefault?: SuggestionStyle, remembered?: ChatContext | null): SuggestionStyle {
   if (chat.style) return chat.style
-  if (chat.context?.q2 === "formal") return "formal"
+  if (remembered?.q2 === "formal") return "formal"
   return siteDefault ?? settings.suggestionStyle
 }
 

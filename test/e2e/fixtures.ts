@@ -61,12 +61,10 @@ export async function sitesReady(worker: Worker) {
   })).toBe(OPTIONAL_SITES.map(s => s.id).sort().join(","))
 }
 
-/** Open the WhatsApp fixture and skip the first-visit context form. */
+/** Open the WhatsApp fixture and wait for the extension to start on it (its card's host is added at start). */
 export async function openWhatsApp(page: Page) {
   await page.goto("https://web.whatsapp.com/")
-  const form = page.locator("#sg-context-host")
-  await form.locator("#skip").click({ timeout: 15_000 })
-  await expect(form).toHaveCount(0)
+  await expect(page.locator("#sg-popup-host")).toBeAttached({ timeout: 15_000 })
 }
 
 /** Start counting model calls made by the background worker. */

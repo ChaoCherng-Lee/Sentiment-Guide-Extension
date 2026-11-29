@@ -68,7 +68,7 @@ export type Message =
   /** Settings → Privacy: delete everything Sentiment Guide keeps on this computer (Plan 11.3). */
   | { type: "DELETE_EVERYTHING" }
   /** Open an extension page from a content script (they can't open tabs themselves). */
-  | { type: "OPEN_PAGE"; page: "setup" | "settings" }
+  | { type: "OPEN_PAGE"; page: "setup" | "settings" | "people" }
   /** "Send anyway" on a held message, for the companion robot (opt-in). No text. */
   | { type: "COMPANION_EVENT"; kind: "sent-anyway" }
   /** Settings asks whether the companion program is running. */

@@ -77,8 +77,7 @@ describe("gmail adapter", () => {
     expect(seen[0].anchor?.tagName).toBe("H3")
   })
 
-  it("is formal by default and doesn't pop up the context form", () => {
+  it("is formal by default", () => {
     expect(gmail.defaultStyle).toBe("formal")
-    expect(gmail.askContextOnOpen).toBe(false)
   })
 })

@@ -44,7 +44,10 @@ export interface SessionDeps {
   isActive(): boolean
   /** Current conversation — read at request time so chat switches apply. */
   conversation(): { id: string | null; context: ChatContext | null }
-  onEditContext(): void
+  /** What the background worked out about the chat (Plan 14.3), from a check's reply */
+  onRemembered(context: ChatContext | null): void
+  /** Settings → People, from the card's ⋯ menu */
+  onShowMemory(): void
   onDisableChat(): void
   /** Style for rewrites in the current chat. */
   style(): SuggestionStyle
@@ -225,6 +228,7 @@ export class ComposeSession {
     // Step 1: fast verdict
     const res = await sendMessage({ type: "CHECK_TONE", text, context: conv.context, recent, sessionId: this.id, scope: this.deps.learning.scope(), person: this.deps.memory() })
     this.inFlight = false
+    if (res?.ok && res.context !== undefined && res.context !== conv.context) this.deps.onRemembered(res.context)
     if (res && !res.ok && res.reason === "language" && this.checkText === text) {
       // Said on the badge; the same text isn't sent again (lastText stays)
       this.clearUI()
@@ -392,7 +396,7 @@ export class ComposeSession {
         this.deps.popup.hide()
         if (inCard) this.box.focus()
       },
-      onEditContext:  () => { this.deps.popup.hide(); this.deps.onEditContext() },
+      onShowMemory:   () => { this.deps.popup.hide(); this.deps.onShowMemory() },
       onDisableChat:  () => this.deps.onDisableChat(),
       onOpenSettings: () => this.deps.badge.openSettings(),
       onStyleChange:  (s) => this.changeStyle(s),
@@ -401,7 +405,7 @@ export class ComposeSession {
     }, {
       chat: { used: recent.length > 0, offer: this.deps.chatContext.takeOffer() },
       scope,
-      canEditContext: scope === "chat",
+      canShowMemory: scope === "chat",
     })
   }
 

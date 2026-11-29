@@ -25,7 +25,7 @@ import type { AIStatus, CheckFailure, Message, MessageOf, Responses } from "../s
 import { OPTIONAL_SITES } from "../src/platforms/sites"
 import { updateSelectors } from "../src/platforms/remote-selectors"
 import type { ScriptPublicPath } from "wxt/utils/inject-script"
-import { getSettings, isActive, setEnabled, subscribeSettings, type Settings, updateSettings } from "../src/settings/store"
+import { dropOldContextAnswers, getSettings, isActive, setEnabled, subscribeSettings, type Settings, updateSettings } from "../src/settings/store"
 import { recordFine } from "../src/settings/feedback"
 import { recordWeek } from "../src/settings/week"
 import { type PersonBatch, type PersonRecord, remember } from "../src/memory/people"
@@ -70,6 +70,8 @@ export default defineBackground(() => {
     // Settings opens What's new for this version until it's read (Plan 12.4)
     if (details.reason === "update") {
       browser.storage.local.set({ whatsNewUnseen: browser.runtime.getManifest().version })
+      // The context form is gone: its saved answers go too (Plan 14.4)
+      dropOldContextAnswers().catch(() => {})
     }
   })
 
@@ -131,6 +133,7 @@ export default defineBackground(() => {
         return true
       case "OPEN_PAGE":
         if (msg.page === "settings") browser.runtime.openOptionsPage()
+        else if (msg.page === "people") browser.tabs.create({ url: browser.runtime.getURL("/options.html#people") })
         else browser.tabs.create({ url: browser.runtime.getURL("/onboarding.html") })
         return false
     }

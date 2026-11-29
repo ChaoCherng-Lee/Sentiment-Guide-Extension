@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test"
+import type { Worker } from "@playwright/test"
 import { HARSH, expect, openWhatsApp, recordModelRequests, test } from "./fixtures"
 
 const popup = (page: Page) => page.locator("#sg-popup-host .popup")
@@ -46,14 +47,26 @@ test("the default style from Settings is used for new flags", async ({ context, 
   await expect(styleChip(page, "direct")).toHaveAttribute("aria-pressed", "true")
 })
 
-test("a chat marked formal in the context form starts in Formal", async ({ page }) => {
-  await page.goto("https://web.whatsapp.com/")
-  const form = page.locator("#sg-context-host")
-  for (const [q, value] of [["q1", "teacher"], ["q2", "formal"], ["q3", "no"], ["q4", "no"], ["q5", "normal"]]) {
-    await form.locator(`.chip[data-q="${q}"][data-value="${value}"]`).click()
-  }
-  await form.locator("#save").click()
-  await expect(form).toHaveCount(0)
+async function chatContextOn(worker: Worker) {
+  await worker.evaluate(async () => {
+    const { chrome } = globalThis as unknown as { chrome: typeof import("wxt/browser").browser }
+    const { settings } = await chrome.storage.sync.get("settings")
+    await chrome.storage.sync.set({ settings: { ...(settings as object), chatContext: true, chatContextOffered: true } })
+  })
+}
+
+test("a chat remembered as formal starts in Formal (Plan 14.3)", async ({ page, worker }) => {
+  await chatContextOn(worker)
+  await openWhatsApp(page)
+  await page.evaluate(() => {
+    const w = window as unknown as { addIncoming(t: string): void; addOutgoing(t: string): void }
+    w.addOutgoing("Dear Ms. Taylor, I would like to ask about the essay deadline.")
+    w.addIncoming("Hello, the deadline is Friday. Kind regards, Ms. Taylor")
+    w.addOutgoing("Thank you for letting me know. Kind regards.")
+    w.addIncoming("You are welcome. Best regards, Ms. Taylor")
+    w.addOutgoing("Dear Ms. Taylor, could I also ask about the reading list?")
+    w.addIncoming("Of course. I will send it tomorrow. Kind regards.")
+  })
 
   await page.locator("footer [contenteditable]").pressSequentially(HARSH)
   await expect(popup(page)).toBeVisible()

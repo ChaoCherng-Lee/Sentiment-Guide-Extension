@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
 import {
-  DEFAULT_SETTINGS, getChatData, getSettings, subscribeSettings, updateChatData, updateSettings,
+  DEFAULT_SETTINGS, dropOldContextAnswers, getChatData, getSettings, resolveStyle, subscribeSettings, updateChatData, updateSettings,
 } from "../../src/settings/store"
 
 describe("settings store", () => {
@@ -24,10 +25,28 @@ describe("settings store", () => {
   })
 
   it("keeps per-chat data separate per chat", async () => {
-    await updateChatData("abc", {
-      context: { platform: "whatsapp", q1: "family", q2: "friendly", q3: "no", q4: "no", q5: "normal", savedAt: 1 },
-    })
-    expect((await getChatData("abc")).context?.q1).toBe("family")
+    await updateChatData("abc", { style: "formal" })
+    expect((await getChatData("abc")).style).toBe("formal")
     expect(await getChatData("other")).toEqual({})
+  })
+
+  it("drops the old context form's answers and keeps the rest (Plan 14.4)", async () => {
+    await fakeBrowser.storage.local.set({
+      chat_abc: { context: { q1: "family" }, style: "direct" },
+      chat_def: { style: "casual" },
+      other: { context: "not a chat" },
+    })
+    await dropOldContextAnswers()
+    const all = await fakeBrowser.storage.local.get(null)
+    expect(all.chat_abc).toEqual({ style: "direct" })
+    expect(all.chat_def).toEqual({ style: "casual" })
+    expect(all.other).toEqual({ context: "not a chat" })
+  })
+
+  it("a chat remembered as formal starts in Formal; a picked style still wins", () => {
+    const formal = { platform: "whatsapp" as const, q1: "", q2: "formal", q3: "", q4: "", q5: "", savedAt: 0 }
+    expect(resolveStyle(DEFAULT_SETTINGS, {}, undefined, formal)).toBe("formal")
+    expect(resolveStyle(DEFAULT_SETTINGS, { style: "direct" }, undefined, formal)).toBe("direct")
+    expect(resolveStyle(DEFAULT_SETTINGS, {}, undefined, null)).toBe(DEFAULT_SETTINGS.suggestionStyle)
   })
 })

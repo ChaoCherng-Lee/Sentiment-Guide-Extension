@@ -25,7 +25,7 @@ export interface PlatformAdapter {
   getText(box: HTMLElement): string
   /** Hashed before leaving the adapter. */
   getConversationId(): string | null
-  /** Display name for the context form. Never sent anywhere. */
+  /** The chat's name: the label in Settings → People, and scrubbed out of messages. Never sent anywhere. */
   getConversationTitle(): string | null
   /** Last `limit` text messages in the open chat, oldest first. Raw — scrub with prepareRecent(). */
   getRecentMessages(limit: number): ChatMessage[]
@@ -42,8 +42,6 @@ export interface PlatformAdapter {
   getEditingText?(box: HTMLElement): string
   /** Rewrite style when none was picked for the conversation (Gmail: formal). */
   defaultStyle?: SuggestionStyle
-  /** Offer the context form when a conversation opens. Default true. */
-  askContextOnOpen?: boolean
   /**
    * What "don't check this …" switches off: one chat (default), or the whole
    * site (other websites, which have no chats).

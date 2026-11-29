@@ -84,9 +84,8 @@ test("'Don't check this chat' turns checking off for that chat only", async ({ p
   await expect(boxBadge(page)).toHaveAttribute("data-state", "chat-off")
   await expect(boxBadge(page)).toHaveAttribute("title", "Not checking this chat")
 
-  // Another chat is still checked (its context form appears first)
+  // Another chat is still checked
   await page.locator("#chat-sam").click()
-  await page.locator("#sg-context-host #skip").click()
   await expect(boxBadge(page)).not.toHaveAttribute("data-state", "chat-off")
 
   // Back to the first chat: still off; the badge's menu switches it back on

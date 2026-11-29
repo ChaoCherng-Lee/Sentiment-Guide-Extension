@@ -8,9 +8,7 @@ const popup = (page: Page) => page.locator("#sg-popup-host .popup")
 async function openThread(page: Page, worker: Worker, url = THREAD) {
   await sitesReady(worker)
   await page.goto(url)
-  const form = page.locator("#sg-context-host")
-  await form.locator("#skip").click({ timeout: 15_000 })
-  await expect(form).toHaveCount(0)
+  await expect(page.locator("#sg-popup-host")).toBeAttached({ timeout: 15_000 })
 }
 
 async function setSettings(worker: Worker, patch: Record<string, unknown>) {

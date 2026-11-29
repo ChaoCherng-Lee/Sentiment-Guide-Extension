@@ -32,7 +32,8 @@ export interface PopupHandlers {
   onDismiss(): void
   /** ×: close the card; the message stays flagged and can be reopened. */
   onClose(): void
-  onEditContext(): void
+  /** Settings → People: what it remembers about chats (Plan 14.5) */
+  onShowMemory(): void
   onDisableChat(): void
   onOpenSettings(): void
   /** The user picked another style — the owner should fetch a new rewrite. */
@@ -54,8 +55,8 @@ export interface PopupOptions {
   chat?: ChatContextState
   /** "chat" on messaging sites; "site" on other websites */
   scope?: "chat" | "site"
-  /** Whether "Edit context" makes sense here (not on general websites) */
-  canEditContext?: boolean
+  /** Whether "What it remembers" makes sense here (chats only, not general websites) */
+  canShowMemory?: boolean
 }
 
 const STYLE_LABELS: Record<SuggestionStyle, string> = { casual: "Casual", formal: "Formal", direct: "Direct" }
@@ -260,7 +261,7 @@ const TEMPLATE = `
       </div>
     </div>
     <div class="more-menu" id="more-menu" role="menu">
-      <button role="menuitem" id="edit-context">Edit context about this chat</button>
+      <button role="menuitem" id="chat-memory">What it remembers about chats</button>
       <button role="menuitem" id="disable-chat">Don't check this chat</button>
       <button role="menuitem" id="open-settings">Settings</button>
     </div>
@@ -334,7 +335,7 @@ export class SuggestionPopup {
     on("dismiss",       () => this.handlers?.onDismiss())
     on("accept",        () => this.handlers?.onAccept(this.chosen))
     on("more",          () => this.toggleMore())
-    on("edit-context",  () => { this.toggleMore(false); this.handlers?.onEditContext() })
+    on("chat-memory",   () => { this.toggleMore(false); this.handlers?.onShowMemory() })
     on("disable-chat",  () => { this.toggleMore(false); this.handlers?.onDisableChat() })
     on("open-settings", () => { this.toggleMore(false); this.handlers?.onOpenSettings() })
     on("send-anyway",  () => this.handlers?.onSendAnyway?.())
@@ -396,7 +397,7 @@ export class SuggestionPopup {
     this.setStyle(style)
     this.toggleMore(false)
     this.$("disable-chat").textContent   = `Don't check this ${options.scope ?? "chat"}`
-    this.$("edit-context").style.display = options.canEditContext === false ? "none" : "block"
+    this.$("chat-memory").style.display  = options.canShowMemory === false ? "none" : "block"
 
     const tone = verdict.tone === "red" ? "red" : "yellow"
     this.$("popup").className = "popup " + tone
