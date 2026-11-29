@@ -24,7 +24,7 @@ import type {
   ChatContext, ChatMessage, FlagCategory, IncomingAnalysis, Sensitivity, SuggestionStyle, ToneAdvice, ToneVerdict,
 } from "./types"
 
-interface Rule {
+export interface Rule {
   tone: "yellow" | "red"
   category: FlagCategory
   label: string
@@ -45,7 +45,8 @@ const MILD = String.raw`(?:idiot|moron|loser|stupid|dumb|dumbass|clown|joke|frea
 
 const w = (s: string) => new RegExp(String.raw`(?<![\p{L}\p{N}'])(?:${s})(?![\p{L}\p{N}])`, "iu")
 
-const RULES: Rule[] = [
+/** In order: the first that matches wins, so red rules come first. Also exported to the Android app (scripts/android-rules.ts). */
+export const RULES: Rule[] = [
   // ── Red ────────────────────────────────────────────────────────────────────
   {
     tone: "red", category: "threat", label: "Sounds like a threat",
@@ -121,9 +122,9 @@ function YOUR_WORD() { return String.raw`(?:your|ur|yo)` }
 
 const LETTERS = /\p{L}/gu
 const UPPER = /\p{Lu}/gu
-const CAPS_WORD = /\b\p{Lu}{3,}\b/gu
-const AIMED = /\b(?:YOU|U|YOUR|UR|WHY|STOP|WHAT)\b/u
-const HAPPY = /\b(?:HAPPY|LOVE|YES+|OMG|CONGRATS|YAY|THANK|LETS|LET'S|GO+|BIRTHDAY|MISS)\b|LO+L|LMA+O|HAHA/u
+export const CAPS_WORD = /\b\p{Lu}{3,}\b/gu
+export const AIMED = /\b(?:YOU|U|YOUR|UR|WHY|STOP|WHAT)\b/u
+export const HAPPY = /\b(?:HAPPY|LOVE|YES+|OMG|CONGRATS|YAY|THANK|LETS|LET'S|GO+|BIRTHDAY|MISS)\b|LO+L|LMA+O|HAHA/u
 
 /** Shouting at someone: mostly capitals, aimed at them, and not happy shouting ("HAPPY BIRTHDAY!!") */
 function shouting(text: string): boolean {
@@ -133,7 +134,7 @@ function shouting(text: string): boolean {
   return upper / letters >= 0.7 && (text.match(CAPS_WORD)?.length ?? 0) >= 2 && AIMED.test(text) && !HAPPY.test(text)
 }
 
-const SHOUTING: Rule = {
+export const SHOUTING: Rule = {
   tone: "yellow", category: "harsh_tone", label: "Sounds like shouting",
   explanation: "All capitals read as shouting, which can make them defensive.",
   pattern: /$^/,
@@ -155,9 +156,9 @@ export function matchRules(text: string): RulesMatch | null {
   return null
 }
 
-const RED_CONFIDENCE = 0.9
+export const RED_CONFIDENCE = 0.9
 // Below the gentle setting's bar (0.85): "Gentle" only flags red from rules
-const YELLOW_CONFIDENCE = 0.75
+export const YELLOW_CONFIDENCE = 0.75
 const GREEN_CONFIDENCE = 0.6
 
 /** The rules' verdict, before the shared rules (banter, sensitivity, self-harm). */

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sentiment Guide</string>
+    <!-- What shows in the text-selection menu -->
+    <string name="check_tone">Check tone</string>
+    <string name="looks_fine">Looks fine</string>
+    <string name="looks_fine_detail">Nothing in the words suggests this will come across badly.</string>
+    <string name="nothing_selected">Select the message you\'re writing first, then tap Check tone.</string>
+    <string name="flagged_phrase">“%1$s”</string>
+    <string name="no_rewrites">Checked on this phone with word lists, so there\'s no rewrite to offer: you know best how to say it.</string>
+    <string name="keep_mine">Keep my message</string>
+    <string name="tone_red">Red: likely to hurt</string>
+    <string name="tone_yellow">Yellow: might come across badly</string>
+    <string name="tone_green">Green: looks fine</string>
+    <string name="how_to">In WhatsApp, Gmail or any app: write your message, select it, and tap Check tone in the menu that appears (it may be under ⋮). You\'ll see how it might come across, before you send.</string>
+    <string name="privacy">Checked on this phone. This app has no internet access, so what you write can\'t leave it.</string>
+    <string name="usage_counts">On this phone: %1$d checks, %2$d flagged, %3$d rewrites used.</string>
+</resources>

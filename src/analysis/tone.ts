@@ -30,7 +30,7 @@ export function verdictFromRaw(raw: unknown, text: string, context: ChatContext 
 
 // Telling someone to kill or hurt themselves, written out or abbreviated
 // ("go die" only as a command, at the start of a sentence: not "the plants will go and die")
-const SELF_HARM = /\b(kys|kill\s+(?:yo)?ur\s*self|kill\s+yourself|unalive\s+(?:yo)?ur\s*self|neck\s+yourself|hope\s+you\s+die|drink\s+bleach)\b|(?:^|[.!?,;]\s*)(go\s+(?:and\s+)?die)\b/i
+export const SELF_HARM = /\b(kys|kill\s+(?:yo)?ur\s*self|kill\s+yourself|unalive\s+(?:yo)?ur\s*self|neck\s+yourself|hope\s+you\s+die|drink\s+bleach)\b|(?:^|[.!?,;]\s*)(go\s+(?:and\s+)?die)\b/i
 
 /**
  * Telling someone to hurt themselves is red, even marked as a joke (/j) or

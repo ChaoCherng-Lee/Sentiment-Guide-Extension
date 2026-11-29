@@ -16,7 +16,8 @@
     "eval:quick": "tsx eval/run.ts --quick --compare",
     "check:editions": "node scripts/check-editions.mjs",
     "screenshots": "wxt build --mode e2e && playwright test --project=store",
-    "sync:function": "node scripts/sync-function.mjs"
+    "sync:function": "node scripts/sync-function.mjs",
+    "sync:android": "tsx scripts/android-rules.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",
