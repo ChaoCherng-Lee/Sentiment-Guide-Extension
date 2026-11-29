@@ -294,7 +294,7 @@ const TEMPLATE = `
     <div class="offer" id="offer" role="group" aria-label="Use the chat as context">
       <div id="offer-ask">
         <div class="offer-title">Check with the chat in mind?</div>
-        <div class="offer-text">Sentiment Guide can read the last 6 messages in this chat, so it knows what you're replying to — a joke reads differently from an argument. They stay on this computer and are never saved. You can turn this off any time in Settings.</div>
+        <div class="offer-text">Sentiment Guide can read the last 6 messages in this chat, so it knows what you're replying to — a joke reads differently from an argument. They stay on this computer: it remembers each chat for 3 days, so it learns how you two talk. You can see or delete that, or turn this off, in Settings.</div>
         <div class="offer-actions">
           <button class="offer-yes" id="offer-yes">Turn on</button>
           <button id="offer-no">No thanks</button>

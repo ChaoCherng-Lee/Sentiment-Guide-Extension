@@ -63,5 +63,5 @@ test("turning it on re-checks with the last messages, scrubbed, and says so", as
   const menu = await page.context().newPage()
   await menu.goto(`chrome-extension://${extensionId}/options.html#general`)
   await expect(menu.locator("#chatContext")).toBeChecked()
-  await expect(menu.locator("#chatContextSub")).toContainText("never saved")
+  await expect(menu.locator("#chatContextSub")).toContainText("3 days")
 })

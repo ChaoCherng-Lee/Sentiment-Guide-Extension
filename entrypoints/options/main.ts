@@ -67,7 +67,7 @@ function renderGeneral(s: Settings) {
 
   $<HTMLInputElement>("chatContext").checked = s.chatContext
   $("chatContextSub").textContent = s.chatContext
-    ? "On — checks read the last 6 messages in the chat. They stay on this computer and are never saved."
+    ? "On — checks read the last 6 messages in the chat and remember them for 3 days, on this computer only, to learn how you two talk. See People in Settings"
     : "Off — only your own message is checked"
 
   $<HTMLInputElement>("pauseRedSends").checked = s.pauseRedSends
@@ -339,7 +339,7 @@ function whereText(backend: BackendId): string {
   return ({
   builtin: "Nothing you write. Checks run on this computer, with Chrome's built-in AI.",
   ollama:  "Nothing you write. Checks run on this computer, with Ollama.",
-  cloud:   "Each message you write is sent to the private cloud check, checked, and forgotten: not stored, not used to train AI. The chat around it, your answers about the chat and what \"It's fine\" taught it stay here.",
+  cloud:   "Each message you write is sent to the private cloud check, checked, and forgotten: not stored, not used to train AI. A few words about the chat go with it (like \"very casual\"); the chat itself, the memory of it and what \"It's fine\" taught it stay here.",
   } satisfies Record<BackendId, string>)[backend]
 }
 

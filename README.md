@@ -157,10 +157,10 @@ deploy again; a unit test fails while the copy is out of date.
 
 ## Privacy
 
-- Your messages are never stored or logged by this extension
+- What you write is checked and forgotten: never logged by this extension. The one thing kept on disk is the opt-in per-chat memory below
 - Incoming analysis is off unless you turn it on. Received messages are read from the page, sent only to your local Ollama, and never stored, logged or sent to Supabase; readings are kept in memory for the open tab only
-- With the **cloud check** (if you choose it), each message you write is sent to the project's tone-check function and a hosted AI model, checked, and forgotten: neither keeps the text, and the function logs only timing and status. The chat's context answers (e.g. "close friend") go with it; the chat itself never does. Chat context isn't offered with the cloud check. Each browser has an anonymous token so the function can limit checks per hour (300) without knowing who you are
-- Chat context is off unless you turn it on. When on, the last 6 messages (each cut to 200 characters, with the contact's name, emails and phone numbers removed) are read from the page at check time, sent only to your local Ollama, and never stored, logged or sent to Supabase
+- With the **cloud check** (if you choose it), each message you write is sent to the project's tone-check function and a hosted AI model, checked, and forgotten: neither keeps the text, and the function logs only timing and status. The chat's profile labels (e.g. "very casual", "tense right now") go with it; the chat itself never does. Each browser has an anonymous token so the function can limit checks per hour (300) without knowing who you are
+- Chat context is off unless you turn it on. When on, the last 6 messages (each cut to 200 characters, with the contact's name, emails and phone numbers removed) are read from the page at check time and sent only to an AI on this computer (never to the cloud check or Supabase). They're also remembered per chat (Plan Phase 14): kept encrypted in `chrome.storage.local` for 3 days, plus a profile with no message text (how casual the chat is, tone tags, mood) that replaces the old context questions. **Settings → People** lists and deletes them; Delete everything clears them
 - Text is only sent to your local Ollama server (`http://localhost:11434`) — never to an external server
 - Your profile is stored locally using `chrome.storage.local`
 - With **all websites** on, the extension can read text boxes on every site, which is why Chrome asks first. It only reads the box you're writing in, and only sends that text to your local Ollama

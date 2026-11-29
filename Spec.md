@@ -42,7 +42,8 @@ send.
 
 **What's new about us:** the nudge works **everywhere you write**, not inside
 one app. It's tuned for **personal** messages rather than public abuse or work
-email. And it's **private by design**: your messages are never stored.
+email. And it's **private by design**: what you write is checked and forgotten,
+and anything it remembers stays on your computer.
 
 ## 3. Who it's for
 
@@ -73,7 +74,10 @@ and legal work.
    one missed flag. When unsure, stay quiet.
 4. **Works in one minute.** From the Chrome Web Store to the first check, with
    no terminal, no 3 GB download and no account.
-5. **Private by default.** Text is checked and forgotten. Nothing is stored or
+5. **Private by default.** The message you write is checked and forgotten. With
+   Chat context on, a short memory of each chat (3 days of messages, scrubbed
+   and encrypted) stays on this computer so replies are judged fairly; it is
+   never uploaded. Nothing is stored on a server or
    used for training, and the user can always choose fully-on-device.
 6. **Copy what works.** Grammarly-style UI, platform-style nudges, Chrome's
    own AI where it exists. We spend our effort on the tone judgement and the
@@ -224,8 +228,13 @@ Priority: **P0** = needed to launch · **P1** = soon after launch · **P2** = la
 
 ### NFR-4 Privacy
 
-- Message text is never written to disk, logs, analytics or a server
-  database. Only the AI backend sees it, only for the check.
+- Message text is never written to logs, analytics or a server database.
+  Only the AI backend sees it, only for the check.
+- The one exception on disk: with Chat context on, the per-person memory
+  (Plan Phase 14) keeps that chat's last messages, scrubbed and encrypted,
+  for 3 days in `chrome.storage.local`, and a profile with no message text
+  until the chat is unused for 30 days. It never leaves the computer; the
+  cloud check gets only the profile's labels (style, tone tags, mood).
 - The cloud function keeps no request bodies. Its logs keep timing and
   status codes only.
 - Everything learned (FR-3.3), the weekly tally and settings stay in
