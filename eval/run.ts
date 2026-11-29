@@ -8,6 +8,7 @@
 //   npm run eval -- --category emoji      # one category (or several: emoji,slang)
 //   npm run eval -- --limit 20 --model gemma3:4b
 //   npm run eval -- --backend cloud        # see eval/backends.ts
+//   npm run eval -- --backend rules        # no AI: word lists only (Plan 15.1), instant
 //   npm run eval -- --advice              # also time step 2 on flagged messages
 //   npm run eval -- --advice --style formal
 //   npm run eval -- --category context --no-recent   # same cases without the chat

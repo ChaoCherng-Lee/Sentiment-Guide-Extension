@@ -60,7 +60,7 @@ export function applySensitivity(verdict: ToneVerdict, sensitivity: Sensitivity)
 }
 
 // lol, lmao, lmfao, haha(ha), hehe, rofl, plus laughing emoji
-const LAUGHTER = /\b(lo+l|lmf?a+o+|(?:ha){2,}h?|(?:he){2,}|rofl)\b|💀|☠|😂|🤣|😭/i
+export const LAUGHTER = /\b(lo+l|lmf?a+o+|(?:ha){2,}h?|(?:he){2,}|rofl)\b|💀|☠|😂|🤣|😭/i
 
 /**
  * In a chat the user says is "very casual — we joke and tease", a tease that
