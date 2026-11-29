@@ -282,6 +282,14 @@ remove the form **completely** (no "Not right?" correction).
 - *Done when:* unit tests for each signal, and `eval:quick` with profiles
   worked out from the eval's chat lines is no worse than with the old form
   answers.
+- *Result (2026-11-29):* on the 20 cases with chat lines, the profile does
+  as well as the old answers (and tells more context pairs apart). But with
+  **nothing known** — Chat context off (the default) or a new chat — the 104
+  context-sensitive messages get 55% of fine ones flagged instead of 26%,
+  and friendly teasing is always flagged. **Open choice:** turn Chat context
+  on by default (it stays on this computer, and the memory is what makes
+  checks fair), or offer it sooner than after the first flag, or keep one
+  optional question ("we joke and tease") for chats with no memory yet.
 
 ### 14.4 Remove the form
 - Delete `src/ui/context-form.ts` and its trigger in the engine. Keep the

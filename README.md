@@ -6,7 +6,8 @@ A Chrome extension that analyses tone as you type — on WhatsApp Web, Instagram
 
 - **Outgoing analysis** — as you type, a popup appears if your message sounds harsh, with an explanation and a kinder alternative you can accept in one click
 - **Emoji-aware** — emoji count as tone: "sure 🙂" can read as cold, "💀" usually means laughing
-- **Chat context** *(opt-in, off by default)* — checks can read the last 6 messages in the chat, so a joke reads differently from an argument. Names, emails and phone numbers are taken out first, and the messages only go to your local model
+- **Chat context** *(opt-in, off by default)* — checks can read the last 6 messages in the chat, so a joke reads differently from an argument. Names, emails and phone numbers are taken out first, and the messages only go to an AI on your computer
+- **Remembers each chat** *(with Chat context on)* — instead of asking who someone is, it remembers each chat's last messages for 3 days (encrypted, on this computer) and works out how you two talk: casual or formal, tone tags, and whether it's tense right now. **Settings → People** shows each chat, to export or forget
 - **Incoming analysis** *(opt-in, off by default)* — a small dot on a received message says how it probably reads ("probably teasing", "might be sarcastic") when that isn't obvious; hover or focus it for a short, hedged explanation. It explains — it never judges the sender
 - **Every website** *(on by default from the setup page)* — comments, posts, forms and other chat apps are checked too, in plain text boxes and rich editors alike. Discord, Messenger, Telegram Web, X, Reddit, LinkedIn and Slack each have a test page with that site's editor Chrome asks for permission once. Any website can be switched off from its text box (**Don't check this site**) or the toolbar popup, and Instagram DMs and Gmail can also be switched on by themselves under **Settings → Sites**
 - **Email-aware on Gmail** — checks the paragraph you're writing as you go, and the whole email when you press Send (a flagged email waits for you to fix it or choose **Send anyway**). Rewrites default to Formal, and quoted replies and signatures are left alone
@@ -19,7 +20,7 @@ A Chrome extension that analyses tone as you type — on WhatsApp Web, Instagram
 - **Works from the keyboard** — **Alt+↓** in the message box moves into the card, the arrow keys pick a rewrite, **Tab** goes on to use it, and **Escape** goes back to writing. A newly flagged message is announced to screen readers
 - **Same message, same answer** — the quick check doesn't sample (temperature 0, fixed seed on Ollama), and the worker remembers recent verdicts in memory, so identical text never flips between green and yellow. `npm run eval -- --repeat 3` measures how steady a backend is
 - **Companion robot** *(opt-in, off by default)* — with the companion program in `companion/` running, a Reachy Mini reacts when a message is flagged and when you use a kinder version. With a camera on, a yellow flag opens its card straight away while you look tense. Only "what happened" goes to it, never text; only calm / tense comes back, never to any AI. See [companion/README.md](companion/README.md)
-- **Privacy tab** — says, for the AI you use, what leaves this computer (nothing on this computer; just the message being checked with the cloud check), and **Delete everything** clears all it keeps here: settings, the weekly tally, what "It's fine" taught it and your answers about chats
+- **Privacy tab** — says, for the AI you use, what leaves this computer (nothing on this computer; just the message being checked with the cloud check), and **Delete everything** clears all it keeps here: settings, the weekly tally, what "It's fine" taught it and the memory of each chat
 - **Stays out of sensitive places** — password, card, one-time-code and address fields, and anything in a login form, are never checked. Banking, health and government websites are off until you turn them on from the badge's menu
 - **Private by default** — with Chrome's built-in AI or Ollama, messages never leave your device; with the cloud check, each message is checked and forgotten, and the chat around it stays on your device. Your profile stays on-device only. Sharing with a parent's dashboard is optional: it needs a Supabase project configured at build time *and* the child entering their parent's pairing code
 
@@ -93,11 +94,14 @@ See [CHANGES.md](CHANGES.md) for what is new compared with the original extensio
 | `src/platforms/` | One adapter per site (WhatsApp, Instagram, Gmail, and `web.ts` for any other website); all page selectors live here. `sites.ts` lists the optional sites |
 | `entrypoints/options/` | Settings: General, Sites, Parent sharing, The AI |
 | `src/engine/` | `ComposeSession` (one per compose box) and the engine that wires everything |
-| `src/ui/` | Suggestion card, highlight, context form, status badge (Shadow DOM); `box-text.ts` reads and measures text in textareas and rich editors alike |
+| `src/ui/` | Suggestion card, highlight, status badge (Shadow DOM); `box-text.ts` reads and measures text in textareas and rich editors alike |
 | `src/settings/` | Typed settings and per-chat data (`store.ts`); the private weekly tally (`week.ts`) |
 | `eval/` | Labelled messages and the tone evaluation runner (`stability.ts`: the `--repeat` report) |
 | `src/companion/` | Client for the companion program (robot events, the camera's calm / tense hint) |
 | `companion/` | The companion program itself (Python): Reachy Mini gestures, MediaPipe face blendshapes → calm / tense |
+| `src/memory/` | The per-person memory (`people.ts`, stored encrypted by `vault.ts`) and the profile worked out from it (`profile.ts`) |
+| `src/analysis/rules.ts` | The tone check with no AI: word lists and patterns, scored with `npm run eval -- --backend rules` |
+| `android/` | Android app: **Check tone** in the text-selection menu, with the same rules (see `android/README.md`) |
 | `dashboard/` | Parent dashboard: a separate React web app reading the shared counts (see `dashboard/README.md`) |
 | `supabase/migrations/` | Database schema and rules for parent sharing (apply in order with `supabase db push`) |
 | `test/` | Unit tests (Vitest), database-rule tests (`test/db/`, the real migrations in PGlite) and end-to-end tests (Playwright + fixture pages) |
@@ -150,6 +154,10 @@ Diagnostics (opt-in) go to the `diagnostics` table: run `supabase/migrations/202
 The prompt code in `supabase/functions/_shared/analysis` is a copy of
 `src/analysis`. After changing a prompt, run `npm run sync:function` and
 deploy again; a unit test fails while the copy is out of date.
+
+The Android app's rules (`android/app/src/main/assets/rules.tsv`) and their
+shared test cases are generated from `src/analysis/rules.ts`. After changing
+the rules, run `npm run sync:android`; a unit test fails while they're stale.
 
 ### Publishing
 
