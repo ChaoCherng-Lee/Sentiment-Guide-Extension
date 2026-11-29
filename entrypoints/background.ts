@@ -28,8 +28,8 @@ import type { ScriptPublicPath } from "wxt/utils/inject-script"
 import { dropOldContextAnswers, getSettings, isActive, setEnabled, subscribeSettings, type Settings, updateSettings } from "../src/settings/store"
 import { recordFine } from "../src/settings/feedback"
 import { recordWeek } from "../src/settings/week"
-import { type PersonBatch, type PersonRecord, remember } from "../src/memory/people"
-import { contextFrom, workOutProfile } from "../src/memory/profile"
+import { type PersonBatch, type PersonRecord, remember, toMarkdown } from "../src/memory/people"
+import { contextFrom, describeProfile, workOutProfile } from "../src/memory/profile"
 import { aesCipher, forgetMemoryKey, memoryKey, vault } from "../src/memory/vault"
 
 const RESUME_ALARM          = "resume"
@@ -74,6 +74,9 @@ export default defineBackground(() => {
       dropOldContextAnswers().catch(() => {})
     }
   })
+
+  /** Settings and the other pages inside the extension, not a content script on a website */
+  const fromExtensionPage = (url: string | undefined) => !!url && url.startsWith(browser.runtime.getURL("/"))
 
   browser.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
     if (sender.id !== browser.runtime.id) return
@@ -124,6 +127,24 @@ export default defineBackground(() => {
         return true
       case "DELETE_EVERYTHING":
         deleteEverything().then(() => sendResponse(true), () => sendResponse(false))
+        return true
+      // Settings → People (Plan 14.5). Only the extension's own pages: never a
+      // content script, so no website can ask what's remembered
+      case "PEOPLE_LIST":
+        if (!fromExtensionPage(sender.url)) return false
+        people.cleanUp()
+          .then(() => people.list())
+          .then(list => sendResponse(list.map(p => ({ ...p, about: p.profile ? describeProfile(p.profile) : [] }))), () => sendResponse([]))
+        return true
+      case "PEOPLE_DELETE":
+        if (!fromExtensionPage(sender.url)) return false
+        ;(msg.id === "all" ? people.clear() : people.remove(msg.id))
+          .then(() => { verdicts.clear(); sendResponse(true) }, () => sendResponse(false))
+        return true
+      case "PEOPLE_EXPORT":
+        if (!fromExtensionPage(sender.url)) return false
+        people.get(msg.id)
+          .then(r => sendResponse(r ? { name: r.name, markdown: toMarkdown(r, describeProfile) } : null), () => sendResponse(null))
         return true
       case "COMPANION_EVENT":
         if (msg.kind === "sent-anyway") companion("sent-anyway")

@@ -24,7 +24,7 @@ let settings: Settings | null = null
 // ── Tabs ────────────────────────────────────────────────────────────────────
 
 // Parent sharing is only in the family edition (Plan 11.1)
-const TABS = ["general", "sites", ...(FAMILY ? ["sharing"] : []), "privacy", "ai"]
+const TABS = ["general", "sites", "people", ...(FAMILY ? ["sharing"] : []), "privacy", "ai"]
 if (!FAMILY) { $("tab-sharing").remove(); $("sharing").remove() }
 
 function showTab() {
@@ -35,6 +35,7 @@ function showTab() {
   }
   if (current === "ai") showStatus()
   if (current === "privacy") showPrivacy()
+  if (current === "people") showPeople()
 }
 
 window.addEventListener("hashchange", showTab)
@@ -137,6 +138,75 @@ async function showCompanionStatus() {
     ? `Companion running · robot: ${health.robot === "console" ? "none (printing only)" : health.robot} · camera ${health.camera ? "on" : "off"}`
     : "The companion program isn't running. Start it with: python companion/server.py"
 }
+
+// ── People (Plan 14.5) ──────────────────────────────────────────────────────
+
+// A function, not a constant: showTab() can open this tab before this part of the file runs
+function platformName(id: string): string {
+  return ({ whatsapp: "WhatsApp", instagram: "Instagram", gmail: "Gmail", outlook: "Outlook", web: "Website" } as Record<string, string>)[id] ?? id
+}
+
+function ago(t: number): string {
+  const minutes = Math.round((Date.now() - t) / 60_000)
+  if (minutes < 2) return "just now"
+  if (minutes < 60) return `${minutes} minutes ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`
+  const days = Math.round(hours / 24)
+  return `${days} day${days === 1 ? "" : "s"} ago`
+}
+
+/** Chat names come from web pages: always set as text, never as HTML */
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]) {
+  const node = Object.assign(document.createElement(tag), props)
+  node.append(...children)
+  return node
+}
+
+async function exportPerson(id: string) {
+  const out = await sendMessage({ type: "PEOPLE_EXPORT", id })
+  if (!out) return
+  const url = URL.createObjectURL(new Blob([out.markdown], { type: "text/markdown" }))
+  const safe = (out.name || "chat").replace(/[^\p{L}\p{N} _-]+/gu, "").trim() || "chat"
+  el("a", { href: url, download: `${safe}.md` }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+async function showPeople() {
+  const s = settings ?? await getSettings()
+  $("peopleOff").hidden = s.chatContext
+  const list = (await sendMessage({ type: "PEOPLE_LIST" })) ?? []
+  const box = $("peopleList")
+  box.replaceChildren(...list.map(p => {
+    const facts = `${platformName(p.platform)} · ${p.messages} message${p.messages === 1 ? "" : "s"} kept · last used ${ago(p.lastSeen)}`
+    const about = p.about.length ? p.about.join(" · ") : "How you talk isn't worked out yet (it needs a few messages)."
+    const del = el("button", { className: "btn small", textContent: "Forget" })
+    del.setAttribute("aria-label", `Forget ${p.name || "this chat"}`)
+    del.addEventListener("click", async () => {
+      await sendMessage({ type: "PEOPLE_DELETE", id: p.id })
+      $("peopleStatus").textContent = `Forgot ${p.name || "that chat"}.`
+      showPeople()
+    })
+    const exp = el("button", { className: "btn small", textContent: "Export" })
+    exp.setAttribute("aria-label", `Export what it remembers about ${p.name || "this chat"}`)
+    exp.addEventListener("click", () => exportPerson(p.id))
+    const row = el("div", { className: "row" },
+      el("div", {}, el("h3", { textContent: p.name || "A chat with no name" }), el("div", { className: "sub", textContent: facts }), el("div", { className: "sub", textContent: about })),
+      el("div", { className: "person-actions" }, exp, del),
+    )
+    row.setAttribute("role", "listitem")
+    return row
+  }))
+  $("peopleEmpty").hidden = list.length > 0
+  $("peopleDeleteAll").hidden = list.length === 0
+}
+
+$("peopleDeleteAll").addEventListener("click", async () => {
+  if (!confirm("Forget every chat it remembers? This can't be undone.")) return
+  await sendMessage({ type: "PEOPLE_DELETE", id: "all" })
+  $("peopleStatus").textContent = "Every chat is forgotten."
+  showPeople()
+})
 
 // ── Sites ───────────────────────────────────────────────────────────────────
 
