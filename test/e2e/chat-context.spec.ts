@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test"
-import { expect, HARSH, openWhatsApp, recordModelRequests, test } from "./fixtures"
+import { expect, HARSH, openWhatsApp, recordModelRequests, setSettings, test } from "./fixtures"
 
 const popup = (page: Page) => page.locator("#sg-popup-host .popup")
 const offer = (page: Page) => popup(page).locator("#offer")
@@ -16,7 +16,24 @@ async function seedChat(page: Page) {
   })
 }
 
-test("chat context is off by default and offered once, after the first flag", async ({ page, worker }) => {
+test("a new install reads the chat without asking, and says so", async ({ page, worker }) => {
+  const sent = await recordModelRequests(worker)
+  await openWhatsApp(page)
+  await seedChat(page)
+
+  await box(page).pressSequentially(HARSH)
+  await expect.poll(async () => (await sent()).find(t => t.includes("Recent conversation")) ?? "", { timeout: 30_000 })
+    .toContain("Me: ok saved")
+  await expect(popup(page).locator("#context-note")).toBeVisible({ timeout: 30_000 })
+  await expect(offer(page)).toBeHidden()
+})
+
+// Installs from before it was on by default keep it off (keepChatContextChoice)
+const updatedInstall = (worker: Parameters<typeof setSettings>[0]) =>
+  setSettings(worker, { chatContext: false, chatContextOffered: false })
+
+test("updated from before, chat context stays off and is offered once, after the first flag", async ({ page, worker }) => {
+  await updatedInstall(worker)
   const sent = await recordModelRequests(worker)
   await openWhatsApp(page)
   await seedChat(page)
@@ -40,6 +57,7 @@ test("chat context is off by default and offered once, after the first flag", as
 })
 
 test("turning it on re-checks with the last messages, scrubbed, and says so", async ({ page, worker, extensionId }) => {
+  await updatedInstall(worker)
   const sent = await recordModelRequests(worker)
   await openWhatsApp(page)
   await seedChat(page)

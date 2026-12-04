@@ -75,7 +75,8 @@ and legal work.
 4. **Works in one minute.** From the Chrome Web Store to the first check, with
    no terminal, no 3 GB download and no account.
 5. **Private by default.** The message you write is checked and forgotten. With
-   Chat context on, a short memory of each chat (3 days of messages, scrubbed
+   Chat context on (the default for new installs, shown at setup and easy
+   to turn off), a short memory of each chat (3 days of messages, scrubbed
    and encrypted) stays on this computer so replies are judged fairly; it is
    never uploaded. Nothing is stored on a server or
    used for training, and the user can always choose fully-on-device.

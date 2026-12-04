@@ -1,12 +1,33 @@
 import { describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import {
-  DEFAULT_SETTINGS, dropOldContextAnswers, getChatData, getSettings, resolveStyle, subscribeSettings, updateChatData, updateSettings,
+  DEFAULT_SETTINGS, dropOldContextAnswers, getChatData, keepChatContextChoice, getSettings, resolveStyle, subscribeSettings, updateChatData, updateSettings,
 } from "../../src/settings/store"
 
 describe("settings store", () => {
   it("returns defaults when nothing is stored", async () => {
     expect(await getSettings()).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it("has Chat context on for a new install", async () => {
+    expect((await getSettings()).chatContext).toBe(true)
+  })
+
+  it("keeps Chat context off for someone updating who never changed a setting", async () => {
+    await keepChatContextChoice()
+    expect((await getSettings()).chatContext).toBe(false)
+  })
+
+  it("leaves a stored Chat context choice alone on update", async () => {
+    await updateSettings({ chatContext: true, model: "m" })
+    await keepChatContextChoice()
+    expect(await getSettings()).toMatchObject({ chatContext: true, model: "m" })
+  })
+
+  it("keeps other stored settings when pinning Chat context off", async () => {
+    await fakeBrowser.storage.sync.set({ settings: { model: "m" } })
+    await keepChatContextChoice()
+    expect(await getSettings()).toMatchObject({ chatContext: false, model: "m" })
   })
 
   it("merges updates over stored values", async () => {

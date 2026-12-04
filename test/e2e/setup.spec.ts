@@ -37,14 +37,18 @@ test("setup gets Ollama and the model ready without a terminal", async ({ contex
 
   // 3. Choices are saved on Done
   await page.locator("#incomingAnalysis").check()
+  // Chat context starts ticked; unticking it is kept
+  await expect(page.locator("#chatContext")).toBeChecked()
+  await page.locator("#chatContext").uncheck()
   const closed = page.waitForEvent("close")
   await page.locator("#btnStart").click()
   await closed
   const settings = await worker.evaluate(async () => {
     const { chrome } = globalThis as unknown as { chrome: typeof import("wxt/browser").browser }
-    return (await chrome.storage.sync.get("settings")).settings as { incomingAnalysis: boolean }
+    return (await chrome.storage.sync.get("settings")).settings as { incomingAnalysis: boolean; chatContext: boolean }
   })
   expect(settings.incomingAnalysis).toBe(true)
+  expect(settings.chatContext).toBe(false)
 })
 
 test("a failed download can be carried on", async ({ context, worker, extensionId }) => {

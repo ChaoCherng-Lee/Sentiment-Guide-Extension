@@ -272,6 +272,7 @@ $("builtinBtn").addEventListener("click", downloadBuiltin)
 
 getSettings().then(async s => {
   $<HTMLInputElement>("incomingAnalysis").checked = s.incomingAnalysis
+  $<HTMLInputElement>("chatContext").checked = s.chatContext
   // Coming back to setup: start from what's in use. A new install starts on Recommended.
   const { onboardingDone } = await browser.storage.local.get("onboardingDone")
   choose(onboardingDone && s.backend === "ollama" ? "ollama" : "recommended")
@@ -282,7 +283,12 @@ $("btnStart").addEventListener("click", async () => {
   if ($<HTMLInputElement>("allWebsites").checked) {
     await browser.permissions.request({ origins: ALL_WEBSITES.origins }).catch(() => false)
   }
-  await updateSettings({ incomingAnalysis: $<HTMLInputElement>("incomingAnalysis").checked })
+  await updateSettings({
+    incomingAnalysis: $<HTMLInputElement>("incomingAnalysis").checked,
+    chatContext: $<HTMLInputElement>("chatContext").checked,
+    // Chosen here, so the card never offers it again
+    chatContextOffered: true,
+  })
   await browser.storage.local.set({ onboardingDone: true })
   window.close()
 })

@@ -38,7 +38,11 @@ export interface Settings {
   backend: BackendId
   /** Ollama model to use; null picks the best installed Gemma model. */
   model: string | null
-  /** Let checks read the last few messages in the chat. Off until the user opts in. */
+  /**
+   * Let checks read the last few messages in the chat, and remember each chat
+   * for 3 days on this computer (Plan 14.2). On for new installs, shown on the
+   * setup page; installs from before keep what they had (keepChatContextChoice).
+   */
   chatContext: boolean
   /** The one-time "use the chat as context?" offer has been shown. */
   chatContextOffered: boolean
@@ -62,7 +66,7 @@ export const DEFAULT_SETTINGS: Settings = {
   diagnostics: false,
   backend: "ollama",
   model: null,
-  chatContext: false,
+  chatContext: true,
   chatContextOffered: false,
   incomingAnalysis: false,
   companion: false,
@@ -187,6 +191,18 @@ export interface ChatData {
  * The context form is gone (Plan 14.4): its answers, kept in chat_* records
  * before, are removed on update. The per-person memory replaces them.
  */
+/**
+ * Chat context became on by default. Someone updating who never changed a
+ * setting has nothing stored, so would be switched on without being asked:
+ * store what they had (off) instead. Turning it on stays their choice.
+ */
+export async function keepChatContextChoice() {
+  const data = await browser.storage.sync.get(SETTINGS_KEY)
+  const stored = data[SETTINGS_KEY] as Partial<Settings> | undefined
+  if (stored && "chatContext" in stored) return
+  await browser.storage.sync.set({ [SETTINGS_KEY]: { ...DEFAULT_SETTINGS, ...stored, chatContext: false } })
+}
+
 export async function dropOldContextAnswers() {
   const all = await browser.storage.local.get(null)
   const updates: Record<string, ChatData> = {}

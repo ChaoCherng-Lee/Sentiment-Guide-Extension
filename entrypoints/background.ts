@@ -25,7 +25,7 @@ import type { AIStatus, CheckFailure, Message, MessageOf, Responses } from "../s
 import { OPTIONAL_SITES } from "../src/platforms/sites"
 import { updateSelectors } from "../src/platforms/remote-selectors"
 import type { ScriptPublicPath } from "wxt/utils/inject-script"
-import { dropOldContextAnswers, getSettings, isActive, setEnabled, subscribeSettings, type Settings, updateSettings } from "../src/settings/store"
+import { dropOldContextAnswers, getSettings, isActive, keepChatContextChoice, setEnabled, subscribeSettings, type Settings, updateSettings } from "../src/settings/store"
 import { recordFine } from "../src/settings/feedback"
 import { recordWeek } from "../src/settings/week"
 import { type PersonBatch, type PersonRecord, remember, toMarkdown } from "../src/memory/people"
@@ -72,6 +72,8 @@ export default defineBackground(() => {
       browser.storage.local.set({ whatsNewUnseen: browser.runtime.getManifest().version })
       // The context form is gone: its saved answers go too (Plan 14.4)
       dropOldContextAnswers().catch(() => {})
+      // Chat context is on for new installs only; nobody updating is switched on
+      keepChatContextChoice().catch(() => {})
     }
   })
 

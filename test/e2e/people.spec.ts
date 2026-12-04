@@ -52,7 +52,8 @@ test("a chat checked with Chat context on shows in People, encrypted, and can be
   await expect(settings.locator("#peopleEmpty")).toBeVisible()
 })
 
-test("with Chat context off, nothing is remembered", async ({ extensionId, context, page }) => {
+test("with Chat context off, nothing is remembered", async ({ extensionId, context, page, worker }) => {
+  await setSettings(worker, { chatContext: false, chatContextOffered: true })
   await openWhatsApp(page)
   await box(page).pressSequentially(HARSH)
   await expect(popup(page)).toBeVisible()

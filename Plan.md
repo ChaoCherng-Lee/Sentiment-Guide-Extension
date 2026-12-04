@@ -286,10 +286,13 @@ remove the form **completely** (no "Not right?" correction).
   as well as the old answers (and tells more context pairs apart). But with
   **nothing known** — Chat context off (the default) or a new chat — the 104
   context-sensitive messages get 55% of fine ones flagged instead of 26%,
-  and friendly teasing is always flagged. **Open choice:** turn Chat context
-  on by default (it stays on this computer, and the memory is what makes
-  checks fair), or offer it sooner than after the first flag, or keep one
-  optional question ("we joke and tease") for chats with no memory yet.
+  and friendly teasing is always flagged.
+- *Decided (2026-12-05):* Chat context is **on by default for new installs**,
+  as a ticked box on the setup page that says what it keeps. It stays on this
+  computer, and the memory is what makes checks fair. Installs updated from
+  before keep what they had (off, unless they turned it on) and still get the
+  card's one-time offer. A brand-new chat still starts with nothing known
+  until it has a few messages.
 
 ### 14.4 Remove the form
 - Delete `src/ui/context-form.ts` and its trigger in the engine. Keep the
