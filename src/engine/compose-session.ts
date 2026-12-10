@@ -570,6 +570,11 @@ export class ComposeSession {
     this.eventId  = null
   }
 
+  /** Check what's in the box now, as if it had just been typed (after a reset). */
+  recheck() {
+    this.onInput()
+  }
+
   dispose() {
     this.reset()
     this.cleanups.forEach(fn => fn())

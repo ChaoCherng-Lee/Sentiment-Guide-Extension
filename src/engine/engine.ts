@@ -265,6 +265,10 @@ export function startEngine(siteAdapter: PlatformAdapter) {
     conversation.style      = undefined
     sessions.forEach(s => s.reset())
     applyActiveState()
+    // The reset also dropped a check waiting to run: what's in the box now
+    // (a draft kept in this chat, or what was typed while the page was
+    // starting) is checked again
+    sessions.forEach(s => s.recheck())
     if (!id) return
 
     const { style } = await getChatData(id)
