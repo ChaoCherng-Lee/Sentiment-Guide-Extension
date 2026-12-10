@@ -77,6 +77,9 @@ jobs:
           retention-days: 7
 
   android-device:
+    # Once per change: on pull requests and on master, not again for the
+    # branch push (the emulator job is the slowest, and downloads the most)
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
