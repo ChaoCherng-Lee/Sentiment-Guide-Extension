@@ -270,6 +270,16 @@ export async function setSettings(worker: Worker, patch: Record<string, unknown>
   }, patch)
 }
 
+/**
+ * Close the setup page the install opened. Left open, it switches to the
+ * cloud check by itself once the cloud check is reachable, which is right
+ * for a new install but undoes a backend a test sets.
+ */
+export async function closeSetup(context: BrowserContext) {
+  await expect.poll(() => context.pages().some(p => p.url().includes("/onboarding.html"))).toBe(true)
+  for (const p of context.pages()) if (p.url().includes("/onboarding.html")) await p.close()
+}
+
 /** The settings as stored. */
 export async function storedSettings(worker: Worker): Promise<Record<string, unknown>> {
   return worker.evaluate(async () => {
