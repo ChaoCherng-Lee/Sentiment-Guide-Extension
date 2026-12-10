@@ -14,5 +14,18 @@
     <string name="tone_green">Green: looks fine</string>
     <string name="how_to">In WhatsApp, Gmail or any app: write your message, select it, and tap Check tone in the menu that appears (it may be under ⋮). You\'ll see how it might come across, before you send.</string>
     <string name="privacy">Checked on this phone. This app has no internet access, so what you write can\'t leave it.</string>
+    <string name="checking">Checking…</string>
+    <string name="checking_detail">The AI on this phone is reading your message.</string>
+    <string name="by_ai">Checked by the AI on this phone. Nothing left it.</string>
+    <string name="by_rules">Checked on this phone with word lists.</string>
+    <string name="ai_failed">The AI on this phone didn\'t answer, so this was checked with word lists.</string>
+    <string name="no_rewrites_ai">No rewrite this time: you know best how to say it.</string>
+    <string name="ai_state_ready">On-phone AI: ready. Checks read the whole message and suggest rewrites.</string>
+    <string name="ai_state_downloadable">On-phone AI: this phone can use Gemini Nano, once Android downloads it.</string>
+    <string name="ai_state_downloading">On-phone AI: Android is downloading Gemini Nano…</string>
+    <string name="ai_state_downloading_bytes">On-phone AI: Android is downloading Gemini Nano (%1$d MB so far)…</string>
+    <string name="ai_state_failed">On-phone AI: the download didn\'t finish. Try again later, on Wi-Fi.</string>
+    <string name="ai_state_unavailable">On-phone AI: not on this phone, so checks use word lists. They catch the worst messages but can\'t suggest rewrites.</string>
+    <string name="ai_download">Download Gemini Nano</string>
     <string name="usage_counts">On this phone: %1$d checks, %2$d flagged, %3$d rewrites used.</string>
 </resources>

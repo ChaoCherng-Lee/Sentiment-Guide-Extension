@@ -75,14 +75,20 @@ class Rules private constructor(
         if (gentle && verdict.tone == Tone.YELLOW && verdict.confidence < GENTLE_MIN_YELLOW_CONFIDENCE) {
             verdict = Verdict(Tone.GREEN, verdict.confidence, "")
         }
+        return selfHarm(text, verdict.confidence) ?: verdict
+    }
+
+    /**
+     * Telling someone to hurt themselves is red, whatever else was decided:
+     * applied last to the AI's verdict too (applySelfHarmRule in tone.ts).
+     */
+    fun selfHarm(text: String, confidence: Double = 0.0): Verdict? {
         val m = selfHarm.pattern!!.matcher(text)
-        if (m.find()) {
-            return Verdict(
-                Tone.RED, maxOf(verdict.confidence, 0.95), m.group(1) ?: m.group(2),
-                selfHarm.label, selfHarm.explanation, selfHarm.category,
-            )
-        }
-        return verdict
+        if (!m.find()) return null
+        return Verdict(
+            Tone.RED, maxOf(confidence, 0.95), m.group(1) ?: m.group(2),
+            selfHarm.label, selfHarm.explanation, selfHarm.category,
+        )
     }
 
     private fun raw(text: String): Verdict {

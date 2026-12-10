@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  No INTERNET permission, on purpose (Plan 15.4): every check runs on the
-  phone, so what you write can't leave it. A unit test in the extension
-  (test/unit/android.test.ts) fails if a permission is added here.
+  No internet access, on purpose (Plan 15.4): every check runs on the phone,
+  so what you write can't leave it. ML Kit (the way to Gemini Nano) asks for
+  INTERNET and ACCESS_NETWORK_STATE, so they're removed here; the build fails
+  if the final manifest has them (the check at the end of app/build.gradle.kts),
+  and so does a unit test in the extension (test/unit/android.test.ts).
 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <application
         android:allowBackup="false"
