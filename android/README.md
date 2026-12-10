@@ -1,55 +1,90 @@
 # Sentiment Guide for Android (Plan Phase 15)
 
 A small app that adds **Check tone** to the menu that appears when you select
-text, in any app: native WhatsApp, Gmail, Instagram and the rest. Write your
-message, select it, tap **Check tone**, and see how it might come across
-before you send.
+text. Write your message, select it, tap **Check tone** (it may be under ⋮),
+and see how it might come across before you send. Tap a rewrite and it
+replaces what you selected; if the app only let us read the text, the rewrite
+is copied instead.
 
-- **Private by build.** The app asks for no permissions at all, so it has no
-  internet access: what you write can't leave the phone. It uses no
-  libraries. Phone backups don't include it.
-- **The same check as the extension, with no AI.** The patterns come from
-  `src/analysis/rules.ts`, generated into `app/src/main/assets/rules.tsv` by
-  `npm run sync:android`. The Kotlin port (`rules/Rules.kt`) only does what
-  the TypeScript does around them, and `RulesTest` checks it gives the same
-  answer as the extension for every message in
-  `app/src/test/resources/cases.tsv`.
-- **What rules can't do.** They catch the worst messages (threats, harsh
-  insults, swearing at someone) and almost never flag a fine one, but miss
-  most sarcasm and passive-aggression (Plan 15.1: 30% of hurtful messages
-  caught, 3.9% of fine ones flagged). They can say why, not write a rewrite.
+- **Private by build.** The app has no internet access: what you write can't
+  leave the phone. ML Kit asks for `INTERNET`, so the manifest removes it, and
+  the build fails if the final app has it. Phone backups don't include the
+  app's data.
+- **Gemini Nano where the phone has it** (Pixel 10, Galaxy S26 and others).
+  It runs in Android's AICore service, on the phone, through ML Kit's Prompt
+  API, with the extension's own prompts: a verdict first, then for a flag a
+  label, an explanation and up to 3 rewrites. Gmail and Outlook are judged as
+  email and rewritten formally, as on the desktop. The launcher screen says
+  whether the phone has it, and can ask Android to download it.
+- **The same rules as the extension otherwise**, and whenever Nano fails or
+  takes over 30 s. They catch the worst messages (threats, harsh insults,
+  swearing at someone) and almost never flag a fine one, but miss most
+  sarcasm and passive-aggression (Plan 15.1: 30% of hurtful messages caught,
+  3.9% of fine ones flagged). They can say why, not write a rewrite.
 - **Counts, on the phone only.** The app counts checks, flags and rewrites
   used, and shows them when you open it. That's what decides whether the
   keyboard (15.5) is worth building. Nothing is sent anywhere.
 
-## Build and run
+## Where Check tone shows up
 
-This machine had no Java or Android SDK, so the app hasn't been built yet.
+Since Android 11, an app's text menu only lists the apps it has declared it
+wants to see. On an Android 15 emulator, Check tone shows in **Chrome** and
+works end to end, but **not in Gmail, Google Messages, Contacts or Docs**,
+which declare nothing for text actions. WhatsApp hasn't been tried (it isn't
+on the emulator). Nothing in this app can change that; see Plan 15.2.
 
-1. Install [Android Studio](https://developer.android.com/studio) (it brings
-   Java and the Android SDK).
-2. **File → Open** this `android/` folder. Studio downloads Gradle 8.9 (see
-   `gradle/wrapper/gradle-wrapper.properties`) and the Android plugin. If it
-   offers to update the plugin or Kotlin versions, that's fine.
-3. Run the unit tests: right-click `app/src/test` → **Run tests**, or
-   `./gradlew test` once Studio has made the wrapper. `RulesTest` must pass:
-   if it doesn't, the Kotlin and TypeScript rules disagree.
-4. Run on a phone or emulator (Android 10 or newer). Open WhatsApp or Gmail,
-   type a message, select it, and pick **Check tone** (it may be under ⋮).
+## Shared with the extension
 
-After changing the rules in the extension, run `npm run sync:android` and
-commit the two generated files; a unit test in the extension fails while
-they're stale.
+`npm run sync:android` (in the repository root) writes:
 
-## Still to do (Plan 15.3–15.6)
+| File | From |
+|------|------|
+| `app/src/main/assets/rules.tsv` | the rules' patterns, `src/analysis/rules.ts` |
+| `app/src/main/assets/prompts.txt` | the AI instructions, tone tags and emoji notes, `src/analysis/prompts.ts` |
+| `app/src/test/resources/cases.tsv` | 52 messages and what the TypeScript rules say |
+| `app/src/test/resources/prompt-cases.jsonl` | 38 messages and the prompts TypeScript builds for them |
 
-- **Check on a real phone** that WhatsApp's and Gmail's compose boxes show
-  **Check tone** and accept the replaced text (15.2).
-- **An AI on the phone**, behind the `ToneChecker` interface, falling back to
-  the rules: Gemini Nano through ML Kit's Prompt API where the phone has it,
-  then a small Gemma model through LiteRT-LM. Both run on the phone, so the
-  default build stays without internet access. Not written yet: their APIs
-  are new enough that they need building against to get right.
-- **The cloud check** as a separate build that asks for internet access, off
-  unless the user turns it on.
-- **The keyboard** (15.5), only if people use Check tone.
+`RulesTest` and `PromptsTest` fail if the Kotlin side answers or asks
+differently. After changing the rules or prompts in the extension, run the
+sync and commit the files; a unit test in the extension fails while they're
+stale.
+
+## Build and test
+
+You need Java 17 and the Android SDK. Android Studio brings both (open this
+`android/` folder). Without Studio, on a Mac:
+
+```bash
+brew install openjdk@17 && brew install --cask android-commandlinetools
+```
+
+```bash
+sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+```
+
+Then, in `android/` (with `JAVA_HOME` pointing at Java 17 and `sdk.dir` in
+`local.properties`):
+
+```bash
+./gradlew testDebugUnitTest assembleDebug
+```
+
+```bash
+./gradlew connectedDebugAndroidTest
+```
+
+The first runs the unit tests (rules, prompts, the AI checker with a fake
+model) and builds `app/build/outputs/apk/debug/app-debug.apk`. The second
+needs a phone or emulator connected and runs `CheckToneTest`: the sheet with
+the rules, with a fake Nano, rewrites replacing or copied, and the launcher
+screen. CI runs both.
+
+## Still to do
+
+- **Try it on a real phone**: WhatsApp's compose box, and Gemini Nano on a
+  phone that has it (the emulator has no AICore, so Nano is tested only with
+  a fake). Then measure Nano on the eval set (Plan 15.3).
+- **Gemma through LiteRT-LM** for phones without Nano, and **the cloud
+  check**: both need a download or a connection, so a separate, opt-in build.
+- **The keyboard** (15.5): the way into apps whose text menu can't see Check
+  tone, and the automatic check.

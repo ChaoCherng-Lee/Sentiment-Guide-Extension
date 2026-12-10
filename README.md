@@ -101,7 +101,7 @@ See [CHANGES.md](CHANGES.md) for what is new compared with the original extensio
 | `companion/` | The companion program itself (Python): Reachy Mini gestures, MediaPipe face blendshapes → calm / tense |
 | `src/memory/` | The per-person memory (`people.ts`, stored encrypted by `vault.ts`) and the profile worked out from it (`profile.ts`) |
 | `src/analysis/rules.ts` | The tone check with no AI: word lists and patterns, scored with `npm run eval -- --backend rules` |
-| `android/` | Android app: **Check tone** in the text-selection menu, with the same rules (see `android/README.md`) |
+| `android/` | Android app: **Check tone** in the text-selection menu, with Gemini Nano where the phone has it and the same rules otherwise (see `android/README.md`) |
 | `dashboard/` | Parent dashboard: a separate React web app reading the shared counts (see `dashboard/README.md`) |
 | `supabase/migrations/` | Database schema and rules for parent sharing (apply in order with `supabase db push`) |
 | `test/` | Unit tests (Vitest), database-rule tests (`test/db/`, the real migrations in PGlite) and end-to-end tests (Playwright + fixture pages) |
@@ -155,9 +155,10 @@ The prompt code in `supabase/functions/_shared/analysis` is a copy of
 `src/analysis`. After changing a prompt, run `npm run sync:function` and
 deploy again; a unit test fails while the copy is out of date.
 
-The Android app's rules (`android/app/src/main/assets/rules.tsv`) and their
-shared test cases are generated from `src/analysis/rules.ts`. After changing
-the rules, run `npm run sync:android`; a unit test fails while they're stale.
+The Android app's rules and AI prompts (`android/app/src/main/assets/rules.tsv`
+and `prompts.txt`) and their shared test cases are generated from
+`src/analysis/rules.ts` and `prompts.ts`. After changing either, run
+`npm run sync:android`; a unit test fails while they're stale.
 
 ### Publishing
 

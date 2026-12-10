@@ -7,7 +7,7 @@
     <string name="looks_fine_detail">Nothing in the words suggests this will come across badly.</string>
     <string name="nothing_selected">Select the message you\'re writing first, then tap Check tone.</string>
     <string name="flagged_phrase">“%1$s”</string>
-    <string name="no_rewrites">Checked on this phone with word lists, so there\'s no rewrite to offer: you know best how to say it.</string>
+    <string name="no_rewrites">Word lists can say what might hurt, not how to put it better: you know best how to say it.</string>
     <string name="keep_mine">Keep my message</string>
     <string name="tone_red">Red: likely to hurt</string>
     <string name="tone_yellow">Yellow: might come across badly</string>

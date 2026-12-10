@@ -351,6 +351,13 @@ that.
   taken: that decides 15.5.
 - *Done when:* on a test phone, selecting a draft in native WhatsApp and
   Gmail shows the check and replaces the text with a chosen rewrite.
+- *Found (2026-12-11, Android 15 emulator):* an app's text menu lists only
+  the apps it has declared it wants to see (Android 11's package
+  visibility). Check tone shows in Chrome and works end to end, but not in
+  Gmail, Google Messages, Contacts or Docs, which declare nothing for text
+  actions. WhatsApp still needs trying on a phone. If it doesn't show
+  there either, 15.2 can't reach the two apps it was for, and the keyboard
+  (15.5), which every app it types into can see, becomes the way in.
 
 ### 15.3 Checking on the phone, best first
 1. **Rules** (15.1): instant, offline, every phone.
@@ -364,6 +371,12 @@ that.
 - The rules must give the same answers as the extension's: share them as
   test cases both projects run.
 - *Done when:* each tier is measured on the eval set on at least one phone.
+- *Status (2026-12-11):* 1 and 2 are built. Gemini Nano runs the
+  extension's prompts (generated into the app, with a test that both build
+  the same messages) and falls back to the rules. 3 and 4 aren't: both need
+  a download or a connection, and the default build has no internet access.
+  Nano is untested on a real phone (the emulator has no AICore) and not
+  measured on the eval set.
 
 ### 15.4 Private by build
 - The default build has **no internet permission** at all (rules +
@@ -372,6 +385,10 @@ that.
   Android Keystore.
 - *Done when:* the manifest check shows no INTERNET permission in the
   default build.
+- *Status:* done. ML Kit asks for INTERNET and ACCESS_NETWORK_STATE; the
+  manifest removes both and the build fails if the final manifest has
+  either. Nothing is stored yet besides the usage counts, so nothing is
+  encrypted.
 
 ### 15.5 The keyboard (only if 15.2 is used)
 - Build on an open-source keyboard (Android's own AOSP keyboard) rather
