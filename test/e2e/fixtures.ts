@@ -271,13 +271,18 @@ export async function setSettings(worker: Worker, patch: Record<string, unknown>
 }
 
 /**
- * Close the setup page the install opened. Left open, it switches to the
- * cloud check by itself once the cloud check is reachable, which is right
- * for a new install but undoes a backend a test sets.
+ * Close the setup page the install opened, as someone would after setting
+ * up. Left open, it asks for the AI's state every 2 s, can open on top of the
+ * page a test is typing in, and switches to the cloud check by itself once
+ * it's reachable (right for a new install, but it undoes a backend a test
+ * sets). Tests of the setup page open their own.
  */
-export async function closeSetup(context: BrowserContext) {
-  await expect.poll(() => context.pages().some(p => p.url().includes("/onboarding.html"))).toBe(true)
-  for (const p of context.pages()) if (p.url().includes("/onboarding.html")) await p.close()
+async function closeSetup(context: BrowserContext) {
+  const isSetup = (p: Page) => p.url().includes("/onboarding.html")
+  if (!context.pages().some(isSetup)) {
+    await context.waitForEvent("page", { predicate: isSetup, timeout: 10_000 }).catch(() => {})
+  }
+  for (const p of context.pages()) if (isSetup(p)) await p.close()
 }
 
 /** The settings as stored. */
@@ -307,6 +312,7 @@ export const test = base.extend<{ context: BrowserContext; worker: Worker; exten
   },
   worker: async ({ context, realModel }, use) => {
     const worker = await backgroundWorker(context)
+    await closeSetup(context)
     if (!realModel) await fakeModel(worker)
     await use(worker)
   },

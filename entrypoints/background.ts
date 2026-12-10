@@ -391,13 +391,21 @@ export default defineBackground(() => {
   }
   let saving: Promise<void> = Promise.resolve()
 
+  /** A check waits this long for the chat memory at most, then goes on without it */
+  const MEMORY_WAIT_MS = 2000
+  function withinTime<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<T>(resolve => { timer = setTimeout(() => resolve(fallback), ms) })
+    return Promise.race([work, late]).finally(() => clearTimeout(timer))
+  }
+
   async function checkTone(msg: MessageOf<"CHECK_TONE">): Promise<Responses["CHECK_TONE"]> {
     const skip = await languageSkip(msg.text)
     if (skip) return skip
     const settings = await getSettings()
     // What's known about this chat: the remembered profile and mood (Plan
     // 14.3), else what the page sent (the site, e.g. email)
-    const record = await rememberChat(msg.scope, msg.person, settings)
+    const record = await withinTime(rememberChat(msg.scope, msg.person, settings), MEMORY_WAIT_MS, null)
     const context = (record && contextFrom(record.profile, record.messages, record.platform, Date.now())) ?? msg.context
     const { sensitivity } = settings
     // Messages like this one the user said were fine here (stored on this computer)
