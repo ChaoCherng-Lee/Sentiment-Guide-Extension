@@ -236,6 +236,8 @@ export class ComposeSession {
       return
     }
     if (!res || !res.ok) {
+      // Why, never what: no message text in the log
+      console.log("Sentiment Guide: message not checked —", res ? res.reason : "no answer from the background")
       if (res && res.reason !== "cancelled") this.deps.onCheckDone(res)
       // Not checked — let the next keystroke try again
       this.lastText = ""

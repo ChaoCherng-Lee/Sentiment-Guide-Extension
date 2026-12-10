@@ -305,9 +305,30 @@ export async function setOllamaDown(worker: Worker, down: boolean) {
 
 export const test = base.extend<{ context: BrowserContext; worker: Worker; extensionId: string; realModel: boolean }>({
   realModel: [false, { option: true }],
-  context: async ({}, use) => {
+  context: async ({}, use, testInfo) => {
     const context = await launch()
+    // What the pages and the background logged, printed when a test fails
+    const logs: string[] = []
+    const since = Date.now()
+    const note = (from: string, text: string) => logs.push(`${((Date.now() - since) / 1000).toFixed(1)}s ${from}: ${text}`)
+    const watch = (page: Page) => {
+      page.on("console", m => note(new URL(page.url() || "about:blank").hostname || "page", m.text()))
+      page.on("pageerror", e => note("page error", e.message))
+      page.on("close", () => note("closed", page.url()))
+    }
+    context.pages().forEach(watch)
+    context.on("page", p => { note("opened", p.url()); watch(p) })
+    const watchWorker = (w: Worker) => {
+      note("background", `worker ${w.url()}`)
+      w.on("console", m => note("background", m.text()))
+      w.on("close", () => note("background", "worker closed"))
+    }
+    context.serviceWorkers().forEach(watchWorker)
+    context.on("serviceworker", watchWorker)
     await use(context)
+    if (testInfo.status !== testInfo.expectedStatus) {
+      console.log(`\n── logs for "${testInfo.title}" ──\n${logs.join("\n")}\n──`)
+    }
     await context.close()
   },
   worker: async ({ context, realModel }, use) => {
