@@ -152,8 +152,7 @@ class CheckToneActivity : Activity() {
         Usage(this).tookRewrite()
         if (readOnly) {
             // The app only let us read the text: copy it instead
-            getSystemService(ClipboardManager::class.java)
-                .setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), rewrite))
+            copy(this, rewrite)
             setResult(RESULT_CANCELED)
         } else {
             setResult(RESULT_OK, Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, rewrite))
@@ -165,6 +164,17 @@ class CheckToneActivity : Activity() {
         private const val TAG = "SentimentGuide"
         private const val AI_TIMEOUT_MS = 30_000L
         private val EMAIL_APPS = setOf("com.google.android.gm", "com.microsoft.office.outlook")
+
+        /**
+         * Puts a rewrite on the clipboard. Tests wrap it: only the app in
+         * front may read the clipboard back, and on CI emulators a system
+         * dialog often is.
+         */
+        @JvmStatic
+        var copy: (Activity, String) -> Unit = { activity, text ->
+            activity.getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText(activity.getString(R.string.app_name), text))
+        }
 
         /** The phone's AI; instrumented tests swap in a fake. */
         @JvmStatic

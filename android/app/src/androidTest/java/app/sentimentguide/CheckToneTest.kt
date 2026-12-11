@@ -1,7 +1,6 @@
 package app.sentimentguide
 
 import android.app.Activity
-import android.content.ClipboardManager
 import android.content.Intent
 import android.view.View
 import android.widget.Button
@@ -15,6 +14,7 @@ import app.sentimentguide.ai.ModelState
 import app.sentimentguide.ai.OnPhoneModel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,9 +39,12 @@ class CheckToneTest {
         }
     }
 
+    private val realCopy = CheckToneActivity.copy
+
     @After
     fun realModelAgain() {
         CheckToneActivity.modelFactory = { GeminiNano() }
+        CheckToneActivity.copy = realCopy
     }
 
     private fun intent(text: String, readOnly: Boolean = false) =
@@ -138,24 +141,15 @@ class CheckToneTest {
                 """{"label":"Name-calling","explanation":"","suggestion":"I think you got this wrong"}""",
             )
         }
+        // Still copies for real (so a crash there fails the test), and notes what it copied
+        var copied: String? = null
+        CheckToneActivity.copy = { activity, text -> realCopy(activity, text); copied = text }
         finishing(ActivityScenario.launchActivityForResult(intent("you idiot", readOnly = true))) { s ->
             settled(s) { a -> (a.findViewById<LinearLayout>(R.id.rewrites).getChildAt(0) as Button).performClick() }
             assertEquals(Activity.RESULT_CANCELED, s.result.resultCode)
+            assertNull(s.result.resultData?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT))
         }
-        // Only the app in front may read the clipboard (Android 10+)
-        ActivityScenario.launch(MainActivity::class.java).use { main ->
-            var copied: String? = null
-            val until = System.currentTimeMillis() + 5_000
-            while (copied == null && System.currentTimeMillis() < until) {
-                main.onActivity { a ->
-                    if (a.hasWindowFocus()) {
-                        copied = a.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
-                    }
-                }
-                Thread.sleep(100)
-            }
-            assertEquals("I think you got this wrong", copied)
-        }
+        assertEquals("I think you got this wrong", copied)
     }
 
     @Test
