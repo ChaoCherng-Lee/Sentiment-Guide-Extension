@@ -67,6 +67,8 @@
       .tabs a[aria-selected="true"] { color: #4338ca; border-bottom-color: #4f46e5; font-weight: 600; }
       .tabs a:focus-visible { outline: 2px solid #a5b4fc; outline-offset: -2px; border-radius: 6px; }
       .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+      .person-actions { display: flex; gap: 6px; flex-shrink: 0; }
+      .card a { color: #4f46e5; }
       .row + .row { margin-top: 14px; padding-top: 14px; border-top: 1px solid #f3f4f6; }
       .card h3, .row h3 { font-size: 14px; }
       .sub { font-size: 12px; color: #6b7280; }
@@ -96,6 +98,7 @@
       @media (prefers-color-scheme: dark) {
         body { background: #0f1117; color: #e5e7eb; }
         .site, .card { background: #1a1d27; box-shadow: none; border: 1px solid #262a36; }
+        .card a { color: #a5b4fc; }
         .tabs { border-bottom-color: #262a36; }
         .tabs a { color: #9ca3af; }
         .tabs a:hover { color: #e5e7eb; }
@@ -121,6 +124,7 @@
       <nav class="tabs" role="tablist" aria-label="Settings">
         <a href="#general" role="tab" id="tab-general" aria-controls="general">General</a>
         <a href="#sites" role="tab" id="tab-sites" aria-controls="sites">Sites</a>
+        <a href="#people" role="tab" id="tab-people" aria-controls="people">People</a>
         <a href="#sharing" role="tab" id="tab-sharing" aria-controls="sharing">Parent sharing</a>
         <a href="#privacy" role="tab" id="tab-privacy" aria-controls="privacy">Privacy</a>
         <a href="#ai" role="tab" id="tab-ai" aria-controls="ai">The AI</a>
@@ -183,6 +187,31 @@
             </label>
           </div>
         </div>
+        <div class="card" style="margin-top:12px">
+          <h3>Companion robot</h3>
+          <p class="sub">For a Reachy Mini (or a webcam) with the companion program running on this computer: see <code>companion/README.md</code>. It's told only what happened, like "flagged" or "used a rewrite", never what you wrote or where.</p>
+          <div class="row">
+            <div>
+              <h3>Robot reacts to flags</h3>
+              <div class="sub" id="companionSub">Off</div>
+            </div>
+            <label class="switch" title="Tell the companion robot when a message is flagged or rewritten">
+              <input type="checkbox" id="companion" aria-label="Robot reacts to flags" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="row">
+            <div>
+              <h3>Open the card when you look tense</h3>
+              <div class="sub" id="companionFaceSub">Off</div>
+            </div>
+            <label class="switch" title="Use the companion's camera as a hint">
+              <input type="checkbox" id="companionFace" aria-label="Open the card when you look tense" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="hint" id="companionStatus" role="status"></div>
+        </div>
         <p class="note">Turn everything on or off, or pause, from the ◆ button in Chrome's toolbar, or with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>.</p>
       </section>
 
@@ -203,6 +232,20 @@
           <p class="sub" id="offEmpty">None. To switch a site off, use the badge in one of its text boxes ("Don't check this site"), or the ◆ button in Chrome's toolbar.</p>
         </div>
         <p class="note">Whatever the site, what you write is only ever sent to the AI running on this computer.</p>
+      </section>
+
+      <section class="panel" id="people" role="tabpanel" aria-labelledby="tab-people" hidden>
+        <div class="card">
+          <h3>What it remembers about each chat</h3>
+          <p class="sub" style="margin-top:6px">With <strong>Chat context</strong> on, Sentiment Guide remembers the last messages of each chat for <strong>3 days</strong>, and how you two usually talk (casual or formal, tone tags), so it can judge your replies fairly. Names, emails and phone numbers are taken out first. It's encrypted, stays on this computer and is never uploaded; a chat you haven't used for 30 days is forgotten.</p>
+          <p class="sub" id="peopleOff" style="margin-top:6px" hidden>Chat context is off, so nothing new is remembered. <a href="#general">Turn it on in General</a>.</p>
+        </div>
+        <div class="card" style="margin-top:12px">
+          <div id="peopleList" role="list" aria-label="Chats it remembers"></div>
+          <p class="sub" id="peopleEmpty" hidden>Nothing remembered right now.</p>
+          <button class="btn quiet" id="peopleDeleteAll" hidden>Forget every chat</button>
+          <p class="status" id="peopleStatus" role="status"></p>
+        </div>
       </section>
 
       <section class="panel" id="sharing" role="tabpanel" aria-labelledby="tab-sharing" hidden>
@@ -251,7 +294,7 @@
           <h3>What leaves this computer</h3>
           <p class="sub" id="privacyWhere" style="margin-top:6px">Checking…</p>
           <p class="sub" style="margin-top:6px"><a href="policy.html" target="_blank" id="policyLink">Read the privacy policy</a></p>
-          <p class="sub" style="margin-top:6px">Kept on this computer only: your settings, the weekly tally, what "It's fine" taught it, and your answers about each chat. Never your messages' text in a log.</p>
+          <p class="sub" style="margin-top:6px">Kept on this computer only: your settings, the weekly tally, what "It's fine" taught it and, with Chat context on, a 3-day memory of each chat (see People). Never your messages' text in a log.</p>
         </div>
         <div class="card" style="margin-top:12px">
           <div class="row">
@@ -267,7 +310,7 @@
         </div>
         <div class="card" style="margin-top:12px">
           <h3>Delete everything on this computer</h3>
-          <p class="sub">Settings, the weekly tally, what "It's fine" taught it and your answers about chats. It can't be undone.</p>
+          <p class="sub">Settings, the weekly tally, what "It's fine" taught it and the memory of each chat. It can't be undone.</p>
           <button class="btn" id="deleteEverything" style="margin-top:10px">Delete everything</button>
           <p class="sub" id="deleteDone" role="status" hidden style="margin-top:8px">Done — everything is back to how it was when installed.</p>
         </div>

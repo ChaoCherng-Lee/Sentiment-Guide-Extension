@@ -38,12 +38,20 @@ export interface Settings {
   backend: BackendId
   /** Ollama model to use; null picks the best installed Gemma model. */
   model: string | null
-  /** Let checks read the last few messages in the chat. Off until the user opts in. */
+  /**
+   * Let checks read the last few messages in the chat, and remember each chat
+   * for 3 days on this computer (Plan 14.2). On for new installs, shown on the
+   * setup page; installs from before keep what they had (keepChatContextChoice).
+   */
   chatContext: boolean
   /** The one-time "use the chat as context?" offer has been shown. */
   chatContextOffered: boolean
   /** Explain how received messages probably read. Off until the user opts in. */
   incomingAnalysis: boolean
+  /** Tell the companion robot (Reachy) when a message is flagged or rewritten (src/companion). Off by default. */
+  companion: boolean
+  /** Use the companion's camera hint: a yellow flag opens the card when you look tense. Off by default. */
+  companionFace: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -58,9 +66,11 @@ export const DEFAULT_SETTINGS: Settings = {
   diagnostics: false,
   backend: "ollama",
   model: null,
-  chatContext: false,
+  chatContext: true,
   chatContextOffered: false,
   incomingAnalysis: false,
+  companion: false,
+  companionFace: false,
 }
 
 /** chrome.storage.sync caps an item at 8 KB — keep the newest chats only. */
@@ -173,19 +183,45 @@ export async function recordIncomingFeedback(reading: IncomingReading, helpful: 
 // -----------------------------------------------------------------------------
 
 export interface ChatData {
-  context?: ChatContext
   /** Style chosen for this chat in the suggestion popup. */
   style?: SuggestionStyle
 }
 
 /**
- * Style for a chat: the one picked for it, else Formal if the context form
- * says the chat is formal, else the site's default (Gmail: formal), else
- * the user's default.
+ * The context form is gone (Plan 14.4): its answers, kept in chat_* records
+ * before, are removed on update. The per-person memory replaces them.
  */
-export function resolveStyle(settings: Settings, chat: ChatData, siteDefault?: SuggestionStyle): SuggestionStyle {
+/**
+ * Chat context became on by default. Someone updating who never changed a
+ * setting has nothing stored, so would be switched on without being asked:
+ * store what they had (off) instead. Turning it on stays their choice.
+ */
+export async function keepChatContextChoice() {
+  const data = await browser.storage.sync.get(SETTINGS_KEY)
+  const stored = data[SETTINGS_KEY] as Partial<Settings> | undefined
+  if (stored && "chatContext" in stored) return
+  await browser.storage.sync.set({ [SETTINGS_KEY]: { ...DEFAULT_SETTINGS, ...stored, chatContext: false } })
+}
+
+export async function dropOldContextAnswers() {
+  const all = await browser.storage.local.get(null)
+  const updates: Record<string, ChatData> = {}
+  for (const [key, value] of Object.entries(all)) {
+    if (!key.startsWith("chat_") || !value || typeof value !== "object" || !("context" in value)) continue
+    const { context: _old, ...rest } = value as ChatData & { context?: unknown }
+    updates[key] = rest
+  }
+  if (Object.keys(updates).length) await browser.storage.local.set(updates)
+}
+
+/**
+ * Style for a chat: the one picked for it, else Formal if the remembered
+ * profile says the chat is formal (Plan 14.3), else the site's default
+ * (Gmail: formal), else the user's default.
+ */
+export function resolveStyle(settings: Settings, chat: ChatData, siteDefault?: SuggestionStyle, remembered?: ChatContext | null): SuggestionStyle {
   if (chat.style) return chat.style
-  if (chat.context?.q2 === "formal") return "formal"
+  if (remembered?.q2 === "formal") return "formal"
   return siteDefault ?? settings.suggestionStyle
 }
 

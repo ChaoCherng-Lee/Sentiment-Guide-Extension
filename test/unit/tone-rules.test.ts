@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { findToneTags } from "../../src/analysis/tone-tags"
-import { applyBanterRule, applySensitivity, GENTLE_MIN_YELLOW_CONFIDENCE, verdictFromRaw } from "../../src/analysis/tone"
+import { applyBanterRule, applySelfHarmRule, applySensitivity, GENTLE_MIN_YELLOW_CONFIDENCE, verdictFromRaw } from "../../src/analysis/tone"
 import type { ChatContext, ToneVerdict } from "../../src/analysis/types"
 
 const TEASING: ChatContext = {
@@ -83,5 +83,23 @@ describe("learned from It's fine", () => {
     expect(applyLearned(y, 0).tone).toBe("yellow")
     expect(applyLearned({ ...y, confidence: 0.95 }, 2).tone).toBe("yellow")
     expect(applyLearned({ tone: "red", confidence: 0.5, flagged_phrase: "x" }, 3).tone).toBe("red")
+  })
+})
+
+describe("telling someone to hurt themselves is always red", () => {
+  const green = { tone: "green" as const, confidence: 0.9, flagged_phrase: "" }
+
+  it("even marked as a joke, abbreviated or between friends", () => {
+    expect(applySelfHarmRule(green, "kys /j")).toEqual({ tone: "red", confidence: 0.95, flagged_phrase: "kys" })
+    expect(applySelfHarmRule(green, "lol just kill urself").flagged_phrase).toBe("kill urself")
+    expect(applySelfHarmRule(green, "ok. go die").flagged_phrase).toBe("go die")
+    const friends = { platform: "whatsapp", q1: "close_friend", q2: "very_casual", q3: "yes", q4: "yes", q5: "normal", savedAt: 0 } as ChatContext
+    expect(verdictFromRaw({ tone: "green", confidence: 0.9, flagged_phrase: "" }, "kys 😂", friends, "gentle").tone).toBe("red")
+  })
+
+  it("leaves everyday words alone", () => {
+    for (const t of ["the plants will go and die", "my phone is about to die", "I could kill myself for forgetting", "this skill is hard"]) {
+      expect(applySelfHarmRule(green, t)).toBe(green)
+    }
   })
 })

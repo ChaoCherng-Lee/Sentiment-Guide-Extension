@@ -61,12 +61,10 @@ export async function sitesReady(worker: Worker) {
   })).toBe(OPTIONAL_SITES.map(s => s.id).sort().join(","))
 }
 
-/** Open the WhatsApp fixture and skip the first-visit context form. */
+/** Open the WhatsApp fixture and wait for the extension to start on it (its card's host is added at start). */
 export async function openWhatsApp(page: Page) {
   await page.goto("https://web.whatsapp.com/")
-  const form = page.locator("#sg-context-host")
-  await form.locator("#skip").click({ timeout: 15_000 })
-  await expect(form).toHaveCount(0)
+  await expect(page.locator("#sg-popup-host")).toBeAttached({ timeout: 15_000 })
 }
 
 /** Start counting model calls made by the background worker. */
@@ -272,6 +270,21 @@ export async function setSettings(worker: Worker, patch: Record<string, unknown>
   }, patch)
 }
 
+/**
+ * Close the setup page the install opened, as someone would after setting
+ * up. Left open, it asks for the AI's state every 2 s, can open on top of the
+ * page a test is typing in, and switches to the cloud check by itself once
+ * it's reachable (right for a new install, but it undoes a backend a test
+ * sets). Tests of the setup page open their own.
+ */
+async function closeSetup(context: BrowserContext) {
+  const isSetup = (p: Page) => p.url().includes("/onboarding.html")
+  if (!context.pages().some(isSetup)) {
+    await context.waitForEvent("page", { predicate: isSetup, timeout: 10_000 }).catch(() => {})
+  }
+  for (const p of context.pages()) if (isSetup(p)) await p.close()
+}
+
 /** The settings as stored. */
 export async function storedSettings(worker: Worker): Promise<Record<string, unknown>> {
   return worker.evaluate(async () => {
@@ -292,13 +305,35 @@ export async function setOllamaDown(worker: Worker, down: boolean) {
 
 export const test = base.extend<{ context: BrowserContext; worker: Worker; extensionId: string; realModel: boolean }>({
   realModel: [false, { option: true }],
-  context: async ({}, use) => {
+  context: async ({}, use, testInfo) => {
     const context = await launch()
+    // What the pages and the background logged, printed when a test fails
+    const logs: string[] = []
+    const since = Date.now()
+    const note = (from: string, text: string) => logs.push(`${((Date.now() - since) / 1000).toFixed(1)}s ${from}: ${text}`)
+    const watch = (page: Page) => {
+      page.on("console", m => note(new URL(page.url() || "about:blank").hostname || "page", m.text()))
+      page.on("pageerror", e => note("page error", e.message))
+      page.on("close", () => note("closed", page.url()))
+    }
+    context.pages().forEach(watch)
+    context.on("page", p => { note("opened", p.url()); watch(p) })
+    const watchWorker = (w: Worker) => {
+      note("background", `worker ${w.url()}`)
+      w.on("console", m => note("background", m.text()))
+      w.on("close", () => note("background", "worker closed"))
+    }
+    context.serviceWorkers().forEach(watchWorker)
+    context.on("serviceworker", watchWorker)
     await use(context)
+    if (testInfo.status !== testInfo.expectedStatus) {
+      console.log(`\n── logs for "${testInfo.title}" ──\n${logs.join("\n")}\n──`)
+    }
     await context.close()
   },
   worker: async ({ context, realModel }, use) => {
     const worker = await backgroundWorker(context)
+    await closeSetup(context)
     if (!realModel) await fakeModel(worker)
     await use(worker)
   },

@@ -20,10 +20,12 @@ import type { BackendId } from "./backend"
  * Languages each backend has been eval-approved for (eval/messages.jsonl
  * shows it meets the Spec targets). Widen only with eval results.
  */
-export const APPROVED_LANGUAGES: Record<BackendId, readonly string[]> = {
+export const APPROVED_LANGUAGES: Record<BackendId | "rules", readonly string[]> = {
   ollama:  ["en"],
   builtin: ["en"],
   cloud:   ["en"],
+  // Word lists in English (Plan 15.1)
+  rules:   ["en"],
 }
 
 /** Words that show a message is (at least partly) English: common words and chat slang, not ones shared with other languages ("a", "so", "no"…) */
@@ -80,7 +82,7 @@ export function guessLanguage(text: string): LanguageGuess {
  * The language to report when `backend` shouldn't check this message, or
  * null when it should be checked.
  */
-export function unsupportedLanguage(text: string, backend: BackendId): string | null {
+export function unsupportedLanguage(text: string, backend: BackendId | "rules"): string | null {
   const guess = guessLanguage(text)
   if (!guess.sure || APPROVED_LANGUAGES[backend].includes(guess.language)) return null
   return guess.language || "unknown"

@@ -52,7 +52,7 @@ test("a yellow flag waits to be looked at: the badge or the underline opens it, 
   await expect(popup(page).locator("#disable-chat")).toBeHidden()
   await popup(page).locator("#more").click()
   await expect(popup(page).locator("#disable-chat")).toBeVisible()
-  await expect(popup(page).locator("#edit-context")).toBeVisible()
+  await expect(popup(page).locator("#chat-memory")).toBeVisible()
   await expect(popup(page).locator("#open-settings")).toBeVisible()
 })
 

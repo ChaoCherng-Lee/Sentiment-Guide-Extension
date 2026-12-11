@@ -12,6 +12,7 @@ import { BACKEND_IDS, type BackendId } from "../../src/analysis/backend"
 import type { Sensitivity, SuggestionStyle } from "../../src/analysis/types"
 import { type AIStatus, sendMessage } from "../../src/messaging"
 import { OPTIONAL_SITES, type OptionalSite } from "../../src/platforms/sites"
+import { COMPANION_ORIGINS } from "../../src/companion/client"
 import {
   getSettings, isSiteDisabled, setSiteDisabled, type Settings, subscribeSettings, updateSettings,
 } from "../../src/settings/store"
@@ -23,7 +24,7 @@ let settings: Settings | null = null
 // ── Tabs ────────────────────────────────────────────────────────────────────
 
 // Parent sharing is only in the family edition (Plan 11.1)
-const TABS = ["general", "sites", ...(FAMILY ? ["sharing"] : []), "privacy", "ai"]
+const TABS = ["general", "sites", "people", ...(FAMILY ? ["sharing"] : []), "privacy", "ai"]
 if (!FAMILY) { $("tab-sharing").remove(); $("sharing").remove() }
 
 function showTab() {
@@ -34,6 +35,7 @@ function showTab() {
   }
   if (current === "ai") showStatus()
   if (current === "privacy") showPrivacy()
+  if (current === "people") showPeople()
 }
 
 window.addEventListener("hashchange", showTab)
@@ -66,7 +68,7 @@ function renderGeneral(s: Settings) {
 
   $<HTMLInputElement>("chatContext").checked = s.chatContext
   $("chatContextSub").textContent = s.chatContext
-    ? "On — checks read the last 6 messages in the chat. They stay on this computer and are never saved."
+    ? "On — checks read the last 6 messages in the chat and remember them for 3 days, on this computer only, to learn how you two talk. See People in Settings"
     : "Off — only your own message is checked"
 
   $<HTMLInputElement>("pauseRedSends").checked = s.pauseRedSends
@@ -74,6 +76,17 @@ function renderGeneral(s: Settings) {
   $("pauseRedSub").textContent = s.pauseRedSends
     ? "On — pressing Send on a red message shows the card first. Send anyway is one click, or Ctrl+Enter"
     : "Off — messages always send straight away"
+
+  $<HTMLInputElement>("companion").checked = s.companion
+  $("companionSub").textContent = s.companion
+    ? "On — the robot reacts when a message is flagged, and when you use a kinder version"
+    : "Off"
+  $<HTMLInputElement>("companionFace").checked = s.companionFace
+  $("companionFaceSub").textContent = s.companionFace
+    ? "On — a yellow flag opens its card straight away when the camera says you look tense. The camera only ever says calm or tense, on this computer; it never changes what's flagged"
+    : "Off — the camera isn't used"
+  if (s.companion || s.companionFace) showCompanionStatus()
+  else $("companionStatus").textContent = ""
 
   $<HTMLInputElement>("incomingAnalysis").checked = s.incomingAnalysis
   $("incomingSub").textContent = s.incomingAnalysis
@@ -97,6 +110,103 @@ $<HTMLInputElement>("pauseRedSends").addEventListener("change", e =>
   updateSettings({ pauseRedSends: (e.target as HTMLInputElement).checked }))
 $<HTMLInputElement>("incomingAnalysis").addEventListener("change", e =>
   updateSettings({ incomingAnalysis: (e.target as HTMLInputElement).checked }))
+
+// ── Companion robot (src/companion) ─────────────────────────────────────────
+
+for (const key of ["companion", "companionFace"] as const) {
+  $<HTMLInputElement>(key).addEventListener("change", async e => {
+    const input = e.target as HTMLInputElement
+    try {
+      // Must run straight from the click: Chrome only shows the prompt for a user gesture
+      if (input.checked && !(await browser.permissions.request({ origins: COMPANION_ORIGINS }))) {
+        input.checked = false
+        $("companionStatus").textContent = "Chrome wasn't allowed to reach the companion program, so it stays off."
+        return
+      }
+      await updateSettings({ [key]: input.checked })
+    } catch (err) {
+      // Say why instead of leaving the switch half on
+      input.checked = false
+      $("companionStatus").textContent = `Couldn't turn it on: ${err instanceof Error ? err.message : String(err)}`
+    }
+  })
+}
+
+async function showCompanionStatus() {
+  const health = await sendMessage({ type: "COMPANION_STATUS" })
+  $("companionStatus").textContent = health
+    ? `Companion running · robot: ${health.robot === "console" ? "none (printing only)" : health.robot} · camera ${health.camera ? "on" : "off"}`
+    : "The companion program isn't running. Start it with: python companion/server.py"
+}
+
+// ── People (Plan 14.5) ──────────────────────────────────────────────────────
+
+// A function, not a constant: showTab() can open this tab before this part of the file runs
+function platformName(id: string): string {
+  return ({ whatsapp: "WhatsApp", instagram: "Instagram", gmail: "Gmail", outlook: "Outlook", web: "Website" } as Record<string, string>)[id] ?? id
+}
+
+function ago(t: number): string {
+  const minutes = Math.round((Date.now() - t) / 60_000)
+  if (minutes < 2) return "just now"
+  if (minutes < 60) return `${minutes} minutes ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`
+  const days = Math.round(hours / 24)
+  return `${days} day${days === 1 ? "" : "s"} ago`
+}
+
+/** Chat names come from web pages: always set as text, never as HTML */
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]) {
+  const node = Object.assign(document.createElement(tag), props)
+  node.append(...children)
+  return node
+}
+
+async function exportPerson(id: string) {
+  const out = await sendMessage({ type: "PEOPLE_EXPORT", id })
+  if (!out) return
+  const url = URL.createObjectURL(new Blob([out.markdown], { type: "text/markdown" }))
+  const safe = (out.name || "chat").replace(/[^\p{L}\p{N} _-]+/gu, "").trim() || "chat"
+  el("a", { href: url, download: `${safe}.md` }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+async function showPeople() {
+  const s = settings ?? await getSettings()
+  $("peopleOff").hidden = s.chatContext
+  const list = (await sendMessage({ type: "PEOPLE_LIST" })) ?? []
+  const box = $("peopleList")
+  box.replaceChildren(...list.map(p => {
+    const facts = `${platformName(p.platform)} · ${p.messages} message${p.messages === 1 ? "" : "s"} kept · last used ${ago(p.lastSeen)}`
+    const about = p.about.length ? p.about.join(" · ") : "How you talk isn't worked out yet (it needs a few messages)."
+    const del = el("button", { className: "btn small", textContent: "Forget" })
+    del.setAttribute("aria-label", `Forget ${p.name || "this chat"}`)
+    del.addEventListener("click", async () => {
+      await sendMessage({ type: "PEOPLE_DELETE", id: p.id })
+      $("peopleStatus").textContent = `Forgot ${p.name || "that chat"}.`
+      showPeople()
+    })
+    const exp = el("button", { className: "btn small", textContent: "Export" })
+    exp.setAttribute("aria-label", `Export what it remembers about ${p.name || "this chat"}`)
+    exp.addEventListener("click", () => exportPerson(p.id))
+    const row = el("div", { className: "row" },
+      el("div", {}, el("h3", { textContent: p.name || "A chat with no name" }), el("div", { className: "sub", textContent: facts }), el("div", { className: "sub", textContent: about })),
+      el("div", { className: "person-actions" }, exp, del),
+    )
+    row.setAttribute("role", "listitem")
+    return row
+  }))
+  $("peopleEmpty").hidden = list.length > 0
+  $("peopleDeleteAll").hidden = list.length === 0
+}
+
+$("peopleDeleteAll").addEventListener("click", async () => {
+  if (!confirm("Forget every chat it remembers? This can't be undone.")) return
+  await sendMessage({ type: "PEOPLE_DELETE", id: "all" })
+  $("peopleStatus").textContent = "Every chat is forgotten."
+  showPeople()
+})
 
 // ── Sites ───────────────────────────────────────────────────────────────────
 
@@ -190,31 +300,35 @@ async function renderSharing() {
   $("sharingOn").hidden       = !s?.paired
 }
 
-// Pairing only unlocks once the child has read what's shared and agreed
-$("consent").addEventListener("change", e => {
-  const agreed = (e.target as HTMLInputElement).checked
-  $<HTMLInputElement>("pairCode").disabled = !agreed
-  $<HTMLButtonElement>("pairBtn").disabled = !agreed
-})
+// Only in the family edition: otherwise the section was removed above, and
+// looking its buttons up would stop the rest of this page from loading
+if (FAMILY) {
+  // Pairing only unlocks once the child has read what's shared and agreed
+  $("consent").addEventListener("change", e => {
+    const agreed = (e.target as HTMLInputElement).checked
+    $<HTMLInputElement>("pairCode").disabled = !agreed
+    $<HTMLButtonElement>("pairBtn").disabled = !agreed
+  })
 
-$("unlinkBtn").addEventListener("click", async () => {
-  if (!confirm("Stop sharing with your parent and delete everything that was shared?")) return
-  const out = $("unlinkStatus")
-  out.textContent = "Deleting…"
-  const ok = await sendMessage({ type: "UNLINK_AND_DELETE" })
-  out.textContent = ok ? "" : "Couldn't reach the server, so nothing was deleted yet. Try again when you're online."
+  $("unlinkBtn").addEventListener("click", async () => {
+    if (!confirm("Stop sharing with your parent and delete everything that was shared?")) return
+    const out = $("unlinkStatus")
+    out.textContent = "Deleting…"
+    const ok = await sendMessage({ type: "UNLINK_AND_DELETE" })
+    out.textContent = ok ? "" : "Couldn't reach the server, so nothing was deleted yet. Try again when you're online."
+    renderSharing()
+  })
+
+  $("pairBtn").addEventListener("click", async () => {
+    const out = $("pairStatus")
+    out.textContent = "Linking…"
+    const result = await sendMessage({ type: "PAIR", code: $<HTMLInputElement>("pairCode").value.trim() })
+    out.textContent = !result || result === "ok" ? "" : PAIR_ERRORS[result]
+    renderSharing()
+  })
+
   renderSharing()
-})
-
-$("pairBtn").addEventListener("click", async () => {
-  const out = $("pairStatus")
-  out.textContent = "Linking…"
-  const result = await sendMessage({ type: "PAIR", code: $<HTMLInputElement>("pairCode").value.trim() })
-  out.textContent = !result || result === "ok" ? "" : PAIR_ERRORS[result]
-  renderSharing()
-})
-
-if (FAMILY) renderSharing()
+}
 
 // ── The AI ──────────────────────────────────────────────────────────────────
 
@@ -295,7 +409,7 @@ function whereText(backend: BackendId): string {
   return ({
   builtin: "Nothing you write. Checks run on this computer, with Chrome's built-in AI.",
   ollama:  "Nothing you write. Checks run on this computer, with Ollama.",
-  cloud:   "Each message you write is sent to the private cloud check, checked, and forgotten: not stored, not used to train AI. The chat around it, your answers about the chat and what \"It's fine\" taught it stay here.",
+  cloud:   "Each message you write is sent to the private cloud check, checked, and forgotten: not stored, not used to train AI. A few words about the chat go with it (like \"very casual\"); the chat itself, the memory of it and what \"It's fine\" taught it stay here.",
   } satisfies Record<BackendId, string>)[backend]
 }
 

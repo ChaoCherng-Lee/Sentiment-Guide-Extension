@@ -45,8 +45,9 @@ Shows the person writing a message how it might come across to the reader, and o
 | Host permission: web.whatsapp.com (at install) | The main place people use it: reads the message being written in WhatsApp Web's message box to check its tone, and puts in a rewrite when the person picks one. |
 | Optional host permissions: all websites, instagram.com, mail.google.com | **Asked for only when the person switches a site on** in setup or Settings → Sites. "All websites" is needed because people write messages on many sites (Discord, Messenger, Telegram Web, X, Reddit, LinkedIn, Slack, comment boxes, forums), and a list of sites can't cover them. On each page it only reads a text box while the person is writing in it; it never reads the rest of the page, and skips password, card, one-time-code and address fields, login forms, and banking, health and government sites. |
 | Host permission: 127.0.0.1:11434 and localhost:11434 | Talks to Ollama, the AI the person can run on their own computer. |
+| Optional host permission: 127.0.0.1:8765 | Asked for only when the person turns on the companion robot in Settings. Talks to the companion program on their own computer: sends event names ("flagged", "used a rewrite"), never text; reads back only calm / tense. |
 | Host permission: *.supabase.co | The private cloud check, opt-in diagnostics, and (family edition only) sharing counts with a parent. |
-| storage | Keeps settings, the weekly tally and what "It's fine" taught it, on the computer. |
+| storage | Keeps settings, the weekly tally, what "It's fine" taught it and, only with Chat context on, a 3-day memory of each chat, on the computer. |
 | alarms | Resumes checking after a pause, sends opt-in diagnostics once a day, and fetches updated site selectors. |
 | scripting | Starts checking on a site the person allowed, without reloading the page. |
 | offscreen | Runs Chrome's built-in AI (Gemini Nano) in an offscreen document, where the service worker can't. |
@@ -54,7 +55,7 @@ Shows the person writing a message how it might come across to the reader, and o
 
 ## Data use disclosures (Privacy practices tab)
 
-- Collects: **website content** (the message being written, only to check it; not kept). Nothing else is collected unless the person turns on diagnostics (anonymous counts, no text, no sites) or, in the family edition, parent sharing (counts per flagged message, no text).
+- Collects: **website content** (the message being written, only to check it; not kept). With Chat context on, recent chat messages are kept on the computer for 3 days and never transmitted. Nothing else is collected unless the person turns on diagnostics (anonymous counts, no text, no sites) or, in the family edition, parent sharing (counts per flagged message, no text).
 - Not sold to third parties; not used or transferred for purposes unrelated to the single purpose; not used for creditworthiness or lending.
 - Privacy policy URL: publish `entrypoints/policy/index.html` (also built as `policy.html` in the extension) and give its address.
 

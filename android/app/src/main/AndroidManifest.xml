@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  No internet access, on purpose (Plan 15.4): every check runs on the phone,
+  so what you write can't leave it. ML Kit (the way to Gemini Nano) asks for
+  INTERNET and ACCESS_NETWORK_STATE, so they're removed here; the build fails
+  if the final manifest has them (the check at the end of app/build.gradle.kts),
+  and so does a unit test in the extension (test/unit/android.test.ts).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.DeviceDefault.DayNight">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- "Check tone" in the menu that appears when text is selected, in any app -->
+        <activity
+            android:name=".CheckToneActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/check_tone"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog.Alert">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

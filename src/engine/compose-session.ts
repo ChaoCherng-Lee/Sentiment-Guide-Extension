@@ -11,6 +11,7 @@ import { findEmoji, graphemeLength } from "../analysis/emoji"
 import type { ChatContext, ChatMessage, SuggestionStyle, ToneAdvice, ToneVerdict } from "../analysis/types"
 import { type CheckFailure, sendMessage } from "../messaging"
 import type { FineReason } from "../settings/feedback"
+import type { PersonBatch } from "../memory/people"
 import type { PlatformAdapter } from "../platforms/types"
 import { boxText, caretIn, findInBox, phraseRects, placeCaret, type Span } from "../ui/box-text"
 import { caretAfterEdit } from "../ui/dom-range"
@@ -43,7 +44,10 @@ export interface SessionDeps {
   isActive(): boolean
   /** Current conversation — read at request time so chat switches apply. */
   conversation(): { id: string | null; context: ChatContext | null }
-  onEditContext(): void
+  /** What the background worked out about the chat (Plan 14.3), from a check's reply */
+  onRemembered(context: ChatContext | null): void
+  /** Settings → People, from the card's ⋯ menu */
+  onShowMemory(): void
   onDisableChat(): void
   /** Style for rewrites in the current chat. */
   style(): SuggestionStyle
@@ -69,6 +73,8 @@ export interface SessionDeps {
     takeOffer(): boolean
     choose(on: boolean): void
   }
+  /** Who this chat is with and the messages on screen, for the per-person memory; undefined when it mustn't remember (Plan 14.2). */
+  memory(): PersonBatch | undefined
 }
 
 /** A flagged message; advice is null until step 2 returns. */
@@ -81,6 +87,8 @@ interface Flag {
   applied: Set<number>
   /** Chat messages the verdict was given with — the advice uses the same */
   recent: ChatMessage[]
+  /** What was known about the chat for the verdict (the remembered profile, Plan 14.3) — the advice uses the same */
+  context: ChatContext | null
   /** Flagged when Send was pressed, and the send is being held */
   heldSend?: boolean
 }
@@ -218,8 +226,9 @@ export class ComposeSession {
     if (this.badge.boxKind !== "flagged") this.badge.setBox({ kind: "checking" })
 
     // Step 1: fast verdict
-    const res = await sendMessage({ type: "CHECK_TONE", text, context: conv.context, recent, sessionId: this.id, scope: this.deps.learning.scope() })
+    const res = await sendMessage({ type: "CHECK_TONE", text, context: conv.context, recent, sessionId: this.id, scope: this.deps.learning.scope(), person: this.deps.memory() })
     this.inFlight = false
+    if (res?.ok && res.context !== undefined && res.context !== conv.context) this.deps.onRemembered(res.context)
     if (res && !res.ok && res.reason === "language" && this.checkText === text) {
       // Said on the badge; the same text isn't sent again (lastText stays)
       this.clearUI()
@@ -227,6 +236,8 @@ export class ComposeSession {
       return
     }
     if (!res || !res.ok) {
+      // Why, never what: no message text in the log
+      console.log("Sentiment Guide: message not checked —", res ? res.reason : "no answer from the background")
       if (res && res.reason !== "cancelled") this.deps.onCheckDone(res)
       // Not checked — let the next keystroke try again
       this.lastText = ""
@@ -265,11 +276,12 @@ export class ComposeSession {
     }
 
     // Flag it straight away, then fill in the explanation and rewrite.
-    // Red opens the card now; yellow waits until the user looks (badge or hover).
-    this.flag    = { text, verdict, style: this.deps.style(), advice: null, applied: new Set(), recent }
+    // Red opens the card now; yellow waits until the user looks (badge or
+    // hover), unless the companion's camera says the writer looks tense (opt-in).
+    this.flag    = { text, verdict, style: this.deps.style(), advice: null, applied: new Set(), recent, context: res.context ?? conv.context }
     this.eventId = crypto.randomUUID()
     this.highlighter.show(verdict.flagged_phrase, verdict.tone)
-    if (verdict.tone === "red") this.showPopup()
+    if (verdict.tone === "red" || res.writerTense) this.showPopup()
     else if (this.popupOpen) this.deps.popup.hide()
     this.fetchAdvice(this.flag, conv)
   }
@@ -280,7 +292,7 @@ export class ComposeSession {
       type:        "GET_ADVICE",
       text:        flag.text,
       verdict:     flag.verdict,
-      context:     conv.context,
+      context:     flag.context,
       recent:      flag.recent,
       style:       flag.style,
       eventId:     this.eventId!,
@@ -314,7 +326,7 @@ export class ComposeSession {
     this.checkingSend = true
     this.badge.setBox({ kind: "checking" })
     const res = await Promise.race([
-      sendMessage({ type: "CHECK_TONE", text, context: conv.context, recent, sessionId: this.id }),
+      sendMessage({ type: "CHECK_TONE", text, context: conv.context, recent, sessionId: this.id, scope: this.deps.learning.scope(), person: this.deps.memory() }),
       new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), SEND_CHECK_TIMEOUT_MS)),
     ]).finally(() => { this.checkingSend = false })
     if (!res?.ok || res.verdict.tone === "green" || !this.deps.isActive() || this.text !== text) {
@@ -324,7 +336,7 @@ export class ComposeSession {
     this.badge.setBox({ kind: "flagged", tone: res.verdict.tone })
 
     this.lastText = text
-    this.flag     = { text, verdict: res.verdict, style: this.deps.style(), advice: null, applied: new Set(), recent, heldSend: true }
+    this.flag     = { text, verdict: res.verdict, style: this.deps.style(), advice: null, applied: new Set(), recent, context: res.context ?? conv.context, heldSend: true }
     this.eventId  = crypto.randomUUID()
     this.highlighter.show(res.verdict.flagged_phrase, res.verdict.tone)
     this.showPopup()
@@ -365,6 +377,7 @@ export class ComposeSession {
   /** "Send anyway" on a held send. */
   private sendAnyway() {
     this.reportAcceptance(false)
+    sendMessage({ type: "COMPANION_EVENT", kind: "sent-anyway" })
     this.ignored.add(this.text)
     this.clearUI()
     this.deps.adapter.sendNow?.(this.box)
@@ -385,7 +398,7 @@ export class ComposeSession {
         this.deps.popup.hide()
         if (inCard) this.box.focus()
       },
-      onEditContext:  () => { this.deps.popup.hide(); this.deps.onEditContext() },
+      onShowMemory:   () => { this.deps.popup.hide(); this.deps.onShowMemory() },
       onDisableChat:  () => this.deps.onDisableChat(),
       onOpenSettings: () => this.deps.badge.openSettings(),
       onStyleChange:  (s) => this.changeStyle(s),
@@ -394,7 +407,7 @@ export class ComposeSession {
     }, {
       chat: { used: recent.length > 0, offer: this.deps.chatContext.takeOffer() },
       scope,
-      canEditContext: scope === "chat",
+      canShowMemory: scope === "chat",
     })
   }
 
@@ -555,6 +568,11 @@ export class ComposeSession {
     this.ignored.clear()
     this.lastText = ""
     this.eventId  = null
+  }
+
+  /** Check what's in the box now, as if it had just been typed (after a reset). */
+  recheck() {
+    this.onInput()
   }
 
   dispose() {

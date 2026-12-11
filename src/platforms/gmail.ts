@@ -114,8 +114,6 @@ function fromMe(msg: HTMLElement): boolean {
 export const gmail: PlatformAdapter = {
   id: "gmail",
   defaultStyle: "formal",
-  // Recipients change while typing — don't pop the context form up each time
-  askContextOnOpen: false,
 
   findComposeBoxes() {
     const boxes = new Set<HTMLElement>()
