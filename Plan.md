@@ -355,9 +355,13 @@ that.
   the apps it has declared it wants to see (Android 11's package
   visibility). Check tone shows in Chrome and works end to end, but not in
   Gmail, Google Messages, Contacts or Docs, which declare nothing for text
-  actions. WhatsApp still needs trying on a phone. If it doesn't show
-  there either, 15.2 can't reach the two apps it was for, and the keyboard
-  (15.5), which every app it types into can see, becomes the way in.
+  actions.
+- *On a real phone (2026-12-16, an older phone with no Gemini Nano):* it
+  works in **native WhatsApp**, once switched on in the text menu's
+  **Manage apps** (it was listed there but off). It found and flagged the
+  message, with the rules only. Gmail on a phone is still untried. So the
+  text menu reaches WhatsApp after a one-time setup step, and the keyboard
+  (15.5) is the upgrade: checks as you type, and chat context (15.6).
 
 ### 15.3 Checking on the phone, best first
 1. **Rules** (15.1): instant, offline, every phone.

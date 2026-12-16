@@ -27,11 +27,15 @@ is copied instead.
 
 ## Where Check tone shows up
 
-Since Android 11, an app's text menu only lists the apps it has declared it
-wants to see. On an Android 15 emulator, Check tone shows in **Chrome** and
-works end to end, but **not in Gmail, Google Messages, Contacts or Docs**,
-which declare nothing for text actions. WhatsApp hasn't been tried (it isn't
-on the emulator). Nothing in this app can change that; see Plan 15.2.
+- **WhatsApp (tried on a real phone): yes**, once it's switched on. Some
+  phones add **Manage apps** to the text menu, a list of the apps allowed
+  in it: Check tone may be listed there but off. Switch it on, select the
+  text again, and it's in the menu (or under ⋮).
+- **Chrome: yes** (on the emulator).
+- **Gmail, Google Messages, Contacts, Docs: no** on the emulator. Since
+  Android 11, an app's text menu lists only the apps it has declared it
+  wants to see, and these declare nothing for text actions. Nothing in this
+  app can change that; see Plan 15.2. Gmail on a real phone is untried.
 
 ## Shared with the extension
 
