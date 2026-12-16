@@ -1,15 +1,16 @@
 // =============================================================================
 // Engine — wires a platform adapter to compose sessions (each with its status
-// badge), the shared popup and the per-chat context form, and follows the
-// on / off / pause settings. Each content script just calls startEngine().
+// badge) and the shared popup, and follows the on / off / pause settings. Each content script just calls startEngine().
 // =============================================================================
 
+import { browser } from "#imports"
 import { loadRemoteSelectors } from "../platforms/remote-selectors"
 import { withFallback } from "../platforms/health"
 import { web } from "../platforms/web"
 import { prepareRecent, RECENT_LIMIT, scrub, truncate } from "../analysis/chat-context"
 import { FINE_EXAMPLE_MAX_CHARS } from "../settings/fine-examples"
-import type { ChatContext, SuggestionStyle } from "../analysis/types"
+import type { ChatContext, Platform, SuggestionStyle } from "../analysis/types"
+import type { PersonBatch } from "../memory/people"
 import { sendMessage, setupNeeded } from "../messaging"
 import type { PlatformAdapter } from "../platforms/types"
 import {
@@ -17,15 +18,12 @@ import {
   resolveStyle, resume, setConversationDisabled, setSiteDisabled, type Settings, subscribeSettings, updateChatData,
   updateSettings,
 } from "../settings/store"
-import { showContextForm } from "../ui/context-form"
 import type { PageState } from "../ui/status-badge"
 import { SuggestionPopup } from "../ui/suggestion-popup"
 import { ComposeSession } from "./compose-session"
 import { IncomingWatcher } from "./incoming-watcher"
 
-const CONTEXT_TTL_MS   = 7 * 24 * 60 * 60 * 1000   // ask again after 7 days
 const SCAN_THROTTLE_MS = 500
-const FORM_SETTLE_MS   = 800
 const HOUR_MS          = 60 * 60 * 1000
 
 export function startEngine(siteAdapter: PlatformAdapter) {
@@ -49,23 +47,23 @@ export function startEngine(siteAdapter: PlatformAdapter) {
   const popup    = new SuggestionPopup()
   const sessions = new Map<HTMLElement, ComposeSession>()
   const incoming = new IncomingWatcher(adapter)
-  const askedThisSession = new Set<string>()   // chats whose form we already offered
 
   const conversation: {
     id: string | null
-    context: ChatContext | null
+    /** What the background last worked out about this chat (Plan 14.3), for the style only */
+    remembered: ChatContext | null
     /** Style picked for this chat in the popup, if any */
     style: SuggestionStyle | undefined
-  } = { id: null, context: null, style: undefined }
+  } = { id: null, remembered: null, style: undefined }
   let settings: Settings = DEFAULT_SETTINGS
 
   /** "chat" on messaging sites; "site" on other websites, which have no chats */
   const scope = adapter.scope ?? "chat"
   const host  = location.hostname
 
-  // Before the context form is filled in, the model still learns which site
-  // this is (e.g. email is judged as semi-formal). WhatsApp and other
-  // websites need no note.
+  // The page only tells the model which site this is (e.g. email is judged
+  // as semi-formal); what the chat is like comes from the per-person memory
+  // in the background (Plan 14.3). WhatsApp and other websites need no note.
   const siteOnlyContext: ChatContext | null = adapter.id === "whatsapp" || adapter.id === "web"
     ? null
     : { platform: adapter.id, q1: "", q2: "", q3: "", q4: "", q5: "", savedAt: 0 }
@@ -131,19 +129,6 @@ export function startEngine(siteAdapter: PlatformAdapter) {
     else if (conversation.id) setConversationDisabled(conversation.id, true)
   }
 
-  // ── Context form ──────────────────────────────────────────────────────────
-
-  function openContextForm() {
-    const id = conversation.id ?? adapter.getConversationId()
-    if (!id) return
-    const title = adapter.getConversationTitle() ?? "this person"
-    showContextForm(title, adapter.id, async (ctx) => {
-      if (conversation.id === id) conversation.context = ctx
-      // Kept on this computer only — context answers are never uploaded (Plan 5.2)
-      await updateChatData(id, { context: ctx })
-    })
-  }
-
   // ── Chat context (opt-in) ──────────────────────────────────────────────────
 
   /** Settings are updated locally too, so the next check sees the change at once. */
@@ -155,6 +140,23 @@ export function startEngine(siteAdapter: PlatformAdapter) {
   const learning = {
     scope: () => conversation.id ?? `site:${location.hostname}`,
     scrub: (text: string) => truncate(scrub(text, [adapter.getConversationTitle()].filter((n): n is string => !!n)), FINE_EXAMPLE_MAX_CHARS),
+  }
+
+  /**
+   * The per-person memory (Plan 14.2): only in a chat (never "other
+   * websites", so never sensitive sites), only with Chat context on, never in
+   * incognito. Read and scrubbed here, like the recent messages; the
+   * background keeps them on this computer and never sends them to the cloud.
+   */
+  function memory(): PersonBatch | undefined {
+    if (scope !== "chat" || !conversation.id || !settings.chatContext) return undefined
+    if (browser.extension?.inIncognitoContext) return undefined
+    const name = adapter.getConversationTitle()
+    return {
+      name: name ?? "",
+      platform: adapter.id as Platform,
+      messages: prepareRecent(adapter.getRecentMessages(RECENT_LIMIT), [name]),
+    }
   }
 
   const chatContext = {
@@ -187,10 +189,11 @@ export function startEngine(siteAdapter: PlatformAdapter) {
         adapter,
         popup,
         isActive: active,
-        conversation: () => ({ id: conversation.id, context: conversation.context ?? siteOnlyContext }),
-        onEditContext: openContextForm,
+        conversation: () => ({ id: conversation.id, context: siteOnlyContext }),
+        onRemembered: (ctx) => { conversation.remembered = ctx },
+        onShowMemory: () => sendMessage({ type: "OPEN_PAGE", page: "people" }),
         onDisableChat: turnChatOff,
-        style: () => resolveStyle(settings, { context: conversation.context ?? undefined, style: conversation.style }, adapter.defaultStyle),
+        style: () => resolveStyle(settings, { style: conversation.style }, adapter.defaultStyle, conversation.remembered),
         onStyleChange: (style) => {
           conversation.style = style
           if (conversation.id) updateChatData(conversation.id, { style })
@@ -203,6 +206,7 @@ export function startEngine(siteAdapter: PlatformAdapter) {
           else if (outcome.reason === "offline" || outcome.reason === "no-model") setPage({ kind: outcome.reason })
         },
         badge: badgeActions,
+        memory,
         chatContext,
         learning,
         pauseRedSends: () => settings.pauseRedSends,
@@ -257,26 +261,19 @@ export function startEngine(siteAdapter: PlatformAdapter) {
     const id = adapter.getConversationId()
     if (id === conversation.id) return
     conversation.id      = id
-    conversation.context = null
-    conversation.style   = undefined
+    conversation.remembered = null
+    conversation.style      = undefined
     sessions.forEach(s => s.reset())
     applyActiveState()
+    // The reset also dropped a check waiting to run: what's in the box now
+    // (a draft kept in this chat, or what was typed while the page was
+    // starting) is checked again
+    sessions.forEach(s => s.recheck())
     if (!id) return
 
-    const { context, style } = await getChatData(id)
+    const { style } = await getChatData(id)
     if (conversation.id !== id) return   // switched again while loading
     conversation.style = style
-
-    const fresh = context && Date.now() - context.savedAt < CONTEXT_TTL_MS
-    if (context && (fresh || askedThisSession.has(id))) {
-      conversation.context = context
-      return
-    }
-    // Don't ask about chats the user isn't checking, or where it would nag (email)
-    if (askedThisSession.has(id) || !active() || adapter.askContextOnOpen === false) return
-    askedThisSession.add(id)
-    // Let the chat UI settle before sliding the form up
-    setTimeout(() => { if (conversation.id === id && active()) openContextForm() }, FORM_SETTLE_MS)
   }
 
   // ── Start ─────────────────────────────────────────────────────────────────

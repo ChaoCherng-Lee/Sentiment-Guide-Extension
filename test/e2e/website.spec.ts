@@ -31,7 +31,7 @@ test("a plain textarea on any website is checked, and an edit swaps just the wor
 
   // No chats here: no chat context, and "don't check" means the whole site
   await popup(page).locator("#more").click()
-  await expect(popup(page).locator("#edit-context")).toBeHidden()
+  await expect(popup(page).locator("#chat-memory")).toBeHidden()
   await expect(popup(page).locator("#disable-chat")).toHaveText("Don't check this site")
   await popup(page).locator("#more").click()
 

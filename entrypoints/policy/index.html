@@ -32,14 +32,14 @@
   <body>
     <main>
       <h1>Privacy policy</h1>
-      <p class="muted">Sentiment Guide, a Chrome extension · Last updated 21 November 2026</p>
+      <p class="muted">Sentiment Guide, a Chrome extension · Last updated 29 November 2026</p>
 
-      <p>Sentiment Guide checks how a message you are writing might come across, before you send it. This page says what it reads, where that goes, and what it keeps. In short: <strong>what you write is never stored, logged, sold or used to train AI.</strong></p>
+      <p>Sentiment Guide checks how a message you are writing might come across, before you send it. This page says what it reads, where that goes, and what it keeps. In short: <strong>what you write is checked and forgotten, never logged, sold or used to train AI.</strong> With <em>Chat context</em> on (it is unless you turn it off, at setup or in Settings), it remembers each chat for a few days, only on your computer.</p>
 
       <h2>What it reads</h2>
       <ul>
         <li>The message you are writing, in the text box you are using, while checking is on.</li>
-        <li>If you turn on <em>Chat context</em>: the last few messages in that chat, to judge yours fairly. Only with an AI on your own computer.</li>
+        <li>With <em>Chat context</em> on: the last few messages in that chat, to judge yours fairly, and to remember how you two usually talk (see below).</li>
         <li>If you turn on <em>Read received messages</em>: a received message you ask about.</li>
       </ul>
       <p>It never reads password, card, one-time-code or address fields, or anything in a login form. Banking, health and government websites are off until you turn them on.</p>
@@ -49,7 +49,7 @@
       <table>
         <tr><th>Chrome's built-in AI</th><td>Runs on your computer. Nothing you write leaves it.</td></tr>
         <tr><th>Ollama</th><td>Runs on your computer. Nothing you write leaves it.</td></tr>
-        <tr><th>Private cloud check</th><td>The message being checked is sent over an encrypted connection to our checking service, which asks a hosted AI model and sends back the result. Our service doesn't store or log the message, and the AI provider is used with its settings for not keeping requests or training on them. The chat around it, your answers about the chat, and what "It's fine" taught the extension are never sent.</td></tr>
+        <tr><th>Private cloud check</th><td>The message being checked is sent over an encrypted connection to our checking service, which asks a hosted AI model and sends back the result. Our service doesn't store or log the message, and the AI provider is used with its settings for not keeping requests or training on them. With it go a few words about the chat worked out on your computer (for example "very casual", "uses tone tags", "tense right now"), never the chat itself. The other messages in the chat and what "It's fine" taught the extension are never sent.</td></tr>
       </table>
 
       <h2>What it keeps, on your computer only</h2>
@@ -57,7 +57,7 @@
         <li>Your settings, and the sites and chats you turned off.</li>
         <li>A weekly tally of how many messages were flagged and changed (numbers only).</li>
         <li>Short, scrubbed snippets of messages you marked "It's fine", so it stops flagging ones like them. The chat's name, phone numbers and email addresses are taken out first, and each snippet is cut to 120 characters.</li>
-        <li>Your answers about a chat (for example, "close friend").</li>
+        <li><strong>Only with Chat context on, a memory of each chat:</strong> the last messages it read there (yours and theirs, with the chat's name, phone numbers and email addresses taken out, each cut to 200 characters), kept for <strong>3 days</strong> and then deleted, and a few words about how you two talk (casual or formal, tone tags, the current mood), with no message text, kept until you haven't used that chat for 30 days. Stored encrypted. Never uploaded. Nothing is remembered while checking is paused or on sensitive sites. <strong>Settings → People</strong> shows each chat it remembers, with a button to delete it.</li>
       </ul>
       <p><strong>Settings → Privacy → Delete everything</strong> removes all of it. Uninstalling the extension removes it too.</p>
 

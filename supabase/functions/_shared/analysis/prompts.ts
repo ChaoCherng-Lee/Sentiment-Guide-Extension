@@ -108,14 +108,22 @@ const STYLE_INSTRUCTIONS: Record<SuggestionStyle, string> = {
   direct: "Suggestion style: DIRECT — short and clear. Remove the harshness but keep the point; no padding or extra apologies.",
 }
 
+/** Something is known about the chat: the old form's answers, or the profile worked out from it (Plan 14.3). */
+export function knowsChat(ctx: ChatContext | null): ctx is ChatContext {
+  return !!(ctx && (ctx.q1 || ctx.q2 || ctx.q3 || ctx.q4 || ctx.q5))
+}
+
+/** Only what is known: the profile has no relationship, for one. */
 function contextBlock(ctx: ChatContext): string {
-  return `User profile context:
-- Relationship: ${answerLabel("q1", ctx.q1)}
-- Communication style: ${answerLabel("q2", ctx.q2)}
-- Writer uses tone tags: ${ctx.q3}
-- Recipient uses tone tags: ${ctx.q4}
-- Current conversation mood: ${answerLabel("q5", ctx.q5)}
-- Platform: ${ctx.platform}`
+  const lines = [
+    ctx.q1 && `- Relationship: ${answerLabel("q1", ctx.q1)}`,
+    ctx.q2 && `- Communication style: ${answerLabel("q2", ctx.q2)}`,
+    ctx.q3 && `- Writer uses tone tags: ${ctx.q3}`,
+    ctx.q4 && `- Recipient uses tone tags: ${ctx.q4}`,
+    ctx.q5 && `- Current conversation mood: ${answerLabel("q5", ctx.q5)}`,
+    `- Platform: ${ctx.platform}`,
+  ].filter(Boolean)
+  return `User profile context:\n${lines.join("\n")}`
 }
 
 /**
@@ -207,7 +215,7 @@ export function buildVerdictMessages(
   fineExamples: string[] = [],
 ): ChatTurn[] {
   const parts: string[] = []
-  if (context?.q1) parts.push(contextBlock(context))
+  if (knowsChat(context)) parts.push(contextBlock(context))
   const notes = messageNotes(text, context, sensitivity)
   if (fineExamples.length) notes.push(fineExamplesNote(fineExamples))
   if (notes.length) parts.push(`Notes for this message:\n${notes.map(n => `- ${n}`).join("\n")}`)
@@ -247,7 +255,7 @@ export function buildAdviceMessages(
   const parts = [ADVICE_INSTRUCTIONS, STYLE_INSTRUCTIONS[style]]
   const emoji = emojiBlock(text)
   if (emoji) parts.push(emoji)
-  if (context?.q1) parts.push(contextBlock(context))
+  if (knowsChat(context)) parts.push(contextBlock(context))
   const system = parts.join("\n\n")
   const why  = verdict.flagged_phrase ? ` because of "${verdict.flagged_phrase}"` : ""
   const chat = recentBlock(recent)

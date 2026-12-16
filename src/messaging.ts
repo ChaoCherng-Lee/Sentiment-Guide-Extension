@@ -5,6 +5,8 @@ import type {
   ChatContext, ChatMessage, IncomingAnalysis, SuggestionStyle, ToneAdvice, ToneVerdict,
 } from "./analysis/types"
 import type { FineReason } from "./settings/feedback"
+import type { CompanionHealth } from "./companion/client"
+import type { PersonBatch, PersonSummary } from "./memory/people"
 
 export type PairResult = "ok" | "invalid" | "too_many" | "not_configured" | "error"
 
@@ -20,6 +22,12 @@ export type Message =
       sessionId: string
       /** The chat (hashed id) or "site:" + hostname, for what "It's fine" taught (Plan 9.4) */
       scope?: string
+      /**
+       * Only in a chat with Chat context on, never in incognito: who it's
+       * with and the messages just read, for the per-person memory (Plan 14.2).
+       * Stays on this computer.
+       */
+      person?: PersonBatch
     }
   /** Step 2, for yellow/red verdicts: explanation and kinder rewrite. */
   | {
@@ -59,8 +67,18 @@ export type Message =
   | { type: "ADAPTER_BROKEN"; adapter: string }
   /** Settings → Privacy: delete everything Sentiment Guide keeps on this computer (Plan 11.3). */
   | { type: "DELETE_EVERYTHING" }
+  /** Settings → People (Plan 14.5): who's remembered, without message text */
+  | { type: "PEOPLE_LIST" }
+  /** Forget one chat, or every chat */
+  | { type: "PEOPLE_DELETE"; id: string | "all" }
+  /** One chat's memory as Markdown, for Export */
+  | { type: "PEOPLE_EXPORT"; id: string }
   /** Open an extension page from a content script (they can't open tabs themselves). */
-  | { type: "OPEN_PAGE"; page: "setup" | "settings" }
+  | { type: "OPEN_PAGE"; page: "setup" | "settings" | "people" }
+  /** "Send anyway" on a held message, for the companion robot (opt-in). No text. */
+  | { type: "COMPANION_EVENT"; kind: "sent-anyway" }
+  /** Settings asks whether the companion program is running. */
+  | { type: "COMPANION_STATUS" }
 
 /**
  * Why a check produced no result. "cancelled" means a newer check replaced
@@ -99,7 +117,9 @@ export function setupNeeded(state: BackendState): "offline" | "no-model" | null 
 }
 
 export interface Responses {
-  CHECK_TONE: ModelResponse<{ verdict: ToneVerdict }>
+  /** writerTense: the companion's camera says the writer looks tense (opt-in), so a yellow flag opens its card */
+  /** `context`: what the verdict was given with, the chat's profile when one is remembered (Plan 14.3); advice must use the same */
+  CHECK_TONE: ModelResponse<{ verdict: ToneVerdict; writerTense?: boolean; context?: ChatContext | null }>
   GET_ADVICE: ModelResponse<{ advice: ToneAdvice }>
   READ_INCOMING: ModelResponse<{ analysis: IncomingAnalysis }>
   UPDATE_ACCEPTANCE: void
@@ -112,6 +132,11 @@ export interface Responses {
   ADAPTER_BROKEN: void
   OPEN_PAGE: void
   DELETE_EVERYTHING: boolean
+  PEOPLE_LIST: (PersonSummary & { about: string[] })[]
+  PEOPLE_DELETE: boolean
+  PEOPLE_EXPORT: { name: string; markdown: string } | null
+  COMPANION_EVENT: void
+  COMPANION_STATUS: CompanionHealth | null
 }
 
 export type MessageOf<T extends Message["type"]> = Extract<Message, { type: T }>

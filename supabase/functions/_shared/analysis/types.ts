@@ -94,7 +94,7 @@ export interface ChatMessage {
   text: string
 }
 
-/** Answers from the per-chat context form. */
+/** What's known about a chat: worked out from the per-person memory (Plan 14.3); the eval set still has the old form's answers. */
 export interface ChatContext {
   platform: Platform
   q1: string   // relationship

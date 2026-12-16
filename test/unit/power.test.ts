@@ -53,12 +53,12 @@ describe("resolveStyle", () => {
     expect(resolveStyle({ ...DEFAULT_SETTINGS, suggestionStyle: "direct" }, {})).toBe("direct")
   })
 
-  it("pre-selects Formal for a chat the context form calls formal", () => {
-    expect(resolveStyle(DEFAULT_SETTINGS, { context: formalCtx })).toBe("formal")
+  it("pre-selects Formal for a chat remembered as formal (Plan 14.3)", () => {
+    expect(resolveStyle(DEFAULT_SETTINGS, {}, undefined, formalCtx)).toBe("formal")
   })
 
   it("prefers the style picked for the chat over everything else", () => {
-    expect(resolveStyle(DEFAULT_SETTINGS, { context: formalCtx, style: "casual" })).toBe("casual")
+    expect(resolveStyle(DEFAULT_SETTINGS, { style: "casual" }, undefined, formalCtx)).toBe("casual")
   })
 
   it("uses the site's default (Gmail: formal) before the user's default", () => {

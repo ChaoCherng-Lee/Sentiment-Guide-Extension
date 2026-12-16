@@ -1,5 +1,6 @@
 import { defineConfig } from "wxt"
 import { OPTIONAL_ORIGINS } from "./src/platforms/sites"
+import { COMPANION_ORIGINS } from "./src/companion/client"
 
 /**
  * Plan 11.1: BUILD_EDITION=consumer (default) or family. The end-to-end
@@ -35,8 +36,9 @@ export default defineConfig({
       // build starts with every optional site already allowed
       ...(mode === "e2e" ? OPTIONAL_ORIGINS : []),
     ],
-    // Instagram and Gmail are switched on one by one in the options page
-    optional_host_permissions: mode === "e2e" ? [] : OPTIONAL_ORIGINS,
+    // Instagram and Gmail are switched on one by one in the options page;
+    // the companion program (src/companion) when its switch is turned on
+    optional_host_permissions: [...(mode === "e2e" ? [] : OPTIONAL_ORIGINS), ...COMPANION_ORIGINS],
     icons: {
       16: "icon/16.png",
       32: "icon/32.png",

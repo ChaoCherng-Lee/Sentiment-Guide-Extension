@@ -22,7 +22,7 @@ export const TONE_TAGS: Record<string, string> = {
 }
 
 /** Tags that say the words aren't meant literally. */
-const NOT_LITERAL = new Set(["j", "hj", "lh", "t", "s", "sarc", "hyp", "nm", "nbh", "pos"])
+export const NOT_LITERAL = new Set(["j", "hj", "lh", "t", "s", "sarc", "hyp", "nm", "nbh", "pos"])
 
 // A tag is a slash and a known code, standing alone (start/space before, end/space/punctuation after)
 const TAG_RE = new RegExp(`(?:^|\\s)/(${Object.keys(TONE_TAGS).join("|")})(?=$|[\\s.,!?)])`, "gi")

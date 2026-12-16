@@ -27,7 +27,7 @@ export interface Deps {
   /** Secret that signs install tokens (env TONE_TOKEN_SECRET) */
   secret: string
   /** Ask the model; answers with JSON matching `schema` */
-  callModel(messages: ChatTurn[], schema: object, signal: AbortSignal): Promise<unknown>
+  callModel(messages: ChatTurn[], schema: object, signal: AbortSignal, temperature?: number): Promise<unknown>
   /** Count one hit against `key` this hour; false once over `max` */
   rateHit(key: string, max: number): Promise<boolean>
   log?(line: Record<string, unknown>): void
@@ -105,7 +105,12 @@ function cleanVerdict(raw: unknown, text: string): ToneVerdict | null {
   }
 }
 
-type Built = { messages: ChatTurn[]; schema: object } | { error: string }
+/** Verdicts and readings: no sampling, so the same message gets the same answer */
+export const REPEATABLE_TEMPERATURE = 0
+/** Rewrites: a little variety is welcome */
+export const ADVICE_TEMPERATURE = 0.2
+
+type Built = { messages: ChatTurn[]; schema: object; temperature: number } | { error: string }
 
 export function buildTask(body: Record<string, unknown>): Built {
   const text = typeof body.text === "string" ? body.text : ""
@@ -119,15 +124,16 @@ export function buildTask(body: Record<string, unknown>): Built {
         messages: buildVerdictMessages(text, context, [],
           SENSITIVITIES.includes(body.sensitivity as Sensitivity) ? body.sensitivity as Sensitivity : "balanced"),
         schema: VERDICT_SCHEMA,
+        temperature: REPEATABLE_TEMPERATURE,
       }
     case "advice": {
       const verdict = cleanVerdict(body.verdict, text)
       if (!verdict) return { error: "verdict is required" }
       const style = STYLES.includes(body.style as SuggestionStyle) ? body.style as SuggestionStyle : "casual"
-      return { messages: buildAdviceMessages(text, verdict, context, style, []), schema: ADVICE_SCHEMA }
+      return { messages: buildAdviceMessages(text, verdict, context, style, []), schema: ADVICE_SCHEMA, temperature: ADVICE_TEMPERATURE }
     }
     case "incoming":
-      return { messages: buildIncomingMessages(text), schema: INCOMING_SCHEMA }
+      return { messages: buildIncomingMessages(text), schema: INCOMING_SCHEMA, temperature: REPEATABLE_TEMPERATURE }
     default:
       return { error: "task must be verdict, advice or incoming" }
   }
@@ -180,7 +186,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
 
   try {
-    const result = await deps.callModel(built.messages, built.schema, AbortSignal.timeout(MODEL_TIMEOUT_MS))
+    const result = await deps.callModel(built.messages, built.schema, AbortSignal.timeout(MODEL_TIMEOUT_MS), built.temperature)
     log({ route: "check", task: body.task, status: 200 })
     return json({ result })
   } catch (err) {

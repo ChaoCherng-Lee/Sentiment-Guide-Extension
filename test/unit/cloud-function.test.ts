@@ -14,10 +14,10 @@ const RED = { tone: "red", confidence: 0.9, flagged_phrase: "stupid" }
 function deps(over: Partial<Deps> = {}) {
   const hits = new Map<string, number>()
   const logs: Record<string, unknown>[] = []
-  const calls: { messages: { role: string; content: string }[]; schema: object }[] = []
+  const calls: { messages: { role: string; content: string }[]; schema: object; temperature?: number }[] = []
   const d: Deps = {
     secret: SECRET,
-    callModel: async (messages, schema) => { calls.push({ messages, schema }); return RED },
+    callModel: async (messages, schema, _signal, temperature) => { calls.push({ messages, schema, temperature }); return RED },
     rateHit: async (key, max) => { hits.set(key, (hits.get(key) ?? 0) + 1); return hits.get(key)! <= max },
     log: line => logs.push(line),
     ...over,
@@ -32,6 +32,15 @@ const post = (body: unknown, token?: string, path = "") => new Request(URL_ + pa
 })
 
 describe("cloud check function", () => {
+  it("asks for verdicts and readings without sampling, and rewrites with a little", async () => {
+    const { d, calls } = deps()
+    const token = await newToken(SECRET)
+    await handle(post({ task: "verdict", text: "you are stupid" }, token), d)
+    await handle(post({ task: "incoming", text: "k." }, token), d)
+    await handle(post({ task: "advice", text: "you are stupid", verdict: RED }, token), d)
+    expect(calls.map(c => c.temperature)).toEqual([0, 0, 0.2])
+  })
+
   it("hands out install tokens it can recognise, and rejects forged ones", async () => {
     const t = await newToken(SECRET)
     expect(await tokenId(SECRET, t)).toBe(t.split(".")[0])

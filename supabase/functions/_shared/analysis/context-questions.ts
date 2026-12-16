@@ -1,7 +1,9 @@
 // GENERATED from src/analysis by scripts/sync-function.mjs — edit the original, then run npm run sync:function
 
-// The per-chat context questions. Shared by the context form (labels for the
-// chips) and the prompt builder (labels sent to the model).
+// The labels for what's known about a chat, as the prompt words them. These
+// were the context form's questions; the form is gone (Plan 14.4) and the
+// per-person profile fills the same fields (src/memory/profile.ts). The eval
+// set still carries answers in this shape.
 
 export interface Question {
   id: "q1" | "q2" | "q3" | "q4" | "q5"

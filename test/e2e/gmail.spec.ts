@@ -64,7 +64,7 @@ test("a friendly email goes out after the check", async ({ page, worker }) => {
   await expect.poll(() => sent(page), { timeout: 30_000 }).toEqual(["Thanks, see you Saturday! I'll bring the game."])
 })
 
-test("a second compose window is checked on its own, in Formal style, with no context form", async ({ page, worker }) => {
+test("a second compose window is checked on its own, in Formal style", async ({ page, worker }) => {
   await openGmail(page, worker)
   await page.locator("#compose-btn").click()
   const body = page.locator('[role="dialog"] [aria-label="Message Body"]')
@@ -72,5 +72,4 @@ test("a second compose window is checked on its own, in Formal style, with no co
   await page.keyboard.type(HARSH)
   await expect(popup(page)).toBeVisible()
   await expect(popup(page).locator('.style-chip[data-style="formal"]')).toHaveAttribute("aria-pressed", "true")
-  await expect(page.locator("#sg-context-host")).toHaveCount(0)
 })

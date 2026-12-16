@@ -10,7 +10,7 @@ import { downloadBuiltinModel } from "../../src/analysis/builtin"
 import { type PullUpdate, pullModel, pullProgress, SETUP_MODEL } from "../../src/analysis/ollama"
 import { type AIStatus, sendMessage } from "../../src/messaging"
 import { ALL_WEBSITES } from "../../src/platforms/sites"
-import { getSettings, updateSettings } from "../../src/settings/store"
+import { getSettings, subscribeSettings, updateSettings } from "../../src/settings/store"
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 
@@ -27,6 +27,9 @@ let choice: Choice = "recommended"
 let applied = false
 /** Recommended's answer won't change by waiting (it's ready, or nothing is available) */
 let settled = false
+/** The backend in use as this page last saw it, and the one this page last switched to */
+let known: BackendId | null = null
+let mine: BackendId | null = null
 
 const PRIVACY: Record<BackendId | "none", string> = {
   builtin: "The AI runs on this computer, inside Chrome. Your messages never leave it, and no account is needed.",
@@ -48,8 +51,17 @@ const usable = (s: AIStatus | undefined) => s?.state === "ready" || s?.state ===
 
 /** Switch to `backend` if it isn't the one in use already. */
 async function use(backend: BackendId) {
+  mine = backend
   if ((await getSettings()).backend !== backend) await updateSettings({ backend })
 }
+
+// A backend picked somewhere else (Settings) while this page is open is the
+// user's choice: Recommended mustn't switch it back when its pick turns ready
+// later, e.g. once the cloud check can be reached
+subscribeSettings(s => {
+  if (known !== null && s.backend !== known && s.backend !== mine) applied = true
+  known = s.backend
+})
 
 // ── Recommended: Chrome's built-in AI, else the cloud check ─────────────────
 
@@ -272,6 +284,8 @@ $("builtinBtn").addEventListener("click", downloadBuiltin)
 
 getSettings().then(async s => {
   $<HTMLInputElement>("incomingAnalysis").checked = s.incomingAnalysis
+  $<HTMLInputElement>("chatContext").checked = s.chatContext
+  known ??= s.backend
   // Coming back to setup: start from what's in use. A new install starts on Recommended.
   const { onboardingDone } = await browser.storage.local.get("onboardingDone")
   choose(onboardingDone && s.backend === "ollama" ? "ollama" : "recommended")
@@ -282,7 +296,12 @@ $("btnStart").addEventListener("click", async () => {
   if ($<HTMLInputElement>("allWebsites").checked) {
     await browser.permissions.request({ origins: ALL_WEBSITES.origins }).catch(() => false)
   }
-  await updateSettings({ incomingAnalysis: $<HTMLInputElement>("incomingAnalysis").checked })
+  await updateSettings({
+    incomingAnalysis: $<HTMLInputElement>("incomingAnalysis").checked,
+    chatContext: $<HTMLInputElement>("chatContext").checked,
+    // Chosen here, so the card never offers it again
+    chatContextOffered: true,
+  })
   await browser.storage.local.set({ onboardingDone: true })
   window.close()
 })

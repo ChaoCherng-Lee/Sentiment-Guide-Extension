@@ -42,7 +42,6 @@ function writable(el: HTMLElement): boolean {
 export const web: PlatformAdapter = {
   id: "web",
   scope: "site",
-  askContextOnOpen: false,
 
   findComposeBoxes() {
     return [...document.querySelectorAll<HTMLElement>("textarea, [contenteditable]")].filter(writable)

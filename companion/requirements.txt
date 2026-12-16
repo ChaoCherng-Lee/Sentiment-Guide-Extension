@@ -1,0 +1,6 @@
+# Only for the camera (--camera webcam|reachy)
+mediapipe>=0.10.14
+opencv-python>=4.9
+numpy>=1.26
+# Only for Reachy Mini (--robot reachy-mini or --camera reachy); see its own install guide
+# reachy-mini

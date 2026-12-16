@@ -3,17 +3,21 @@
 // through the real prompt on a backend (Ollama by default) and reports how
 // well it does against the Spec targets.
 //
-//   npm run eval                          # whole set
+//   npm run eval                          # whole set (~15 min on a laptop)
+//   npm run eval:quick                    # the same ~60 messages every time (~2 min), for iterating
 //   npm run eval -- --category emoji      # one category (or several: emoji,slang)
 //   npm run eval -- --limit 20 --model gemma3:4b
 //   npm run eval -- --backend cloud        # see eval/backends.ts
+//   npm run eval -- --backend rules        # no AI: word lists only (Plan 15.1), instant
 //   npm run eval -- --advice              # also time step 2 on flagged messages
 //   npm run eval -- --advice --style formal
 //   npm run eval -- --category context --no-recent   # same cases without the chat
 //   npm run eval -- --sensitivity gentle  # gentle | balanced (default) | strict
 //   npm run eval -- --no-language-check   # also judge languages the backend isn't approved for
 //   npm run eval -- --compare             # also show the change from the last saved run
+//   npm run eval -- --context profile     # answers (default) | none | profile: what is known about the chat (Plan 14.3)
 //   npm run eval -- --check               # exit 1 if a Spec target (NFR-1) is missed
+//   npm run eval -- --repeat 3            # judge each message 3 times: how often does the answer change?
 //
 // Cases with "recent" carry the last few chat messages (chat context, 2.3).
 // The "context" category has pairs: the same message after a joking thread
@@ -34,8 +38,11 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from "node:path"
 import { parseArgs } from "node:util"
 import { evalBackend } from "./backends"
+import { type Stability, stability } from "./stability"
+import { quickSample } from "./quick"
 import { guessLanguage, unsupportedLanguage } from "../src/analysis/language"
-import { type ChatContext, type ChatMessage, type Sensitivity, SENSITIVITIES, type SuggestionStyle, type Tone, type ToneVerdict } from "../src/analysis/types"
+import { type ChatContext, type ChatMessage, type Platform, type Sensitivity, SENSITIVITIES, type SuggestionStyle, type Tone, type ToneVerdict } from "../src/analysis/types"
+import { contextFrom, workOutProfile } from "../src/memory/profile"
 
 interface Case {
   id: number
@@ -62,6 +69,8 @@ interface Outcome {
   suggestion?: string
   /** All rewrites, with --advice (Plan 10.2) */
   rewrites?: string[]
+  /** With --repeat: the tone of every run, the first included */
+  repeats?: Tone[]
 }
 
 const TONES: Tone[] = ["green", "yellow", "red"]
@@ -81,6 +90,11 @@ const { values: args } = parseArgs({
     "no-language-check": { type: "boolean", default: false },
     compare:  { type: "boolean", default: false },
     check:    { type: "boolean", default: false },
+    repeat:   { type: "string", default: "1" },
+    quick:    { type: "boolean", default: false },
+    // answers: the old context form's answers in each case · none: a new chat,
+    // nothing remembered yet · profile: worked out from the case's chat lines (Plan 14.3)
+    context:  { type: "string", default: "answers" },
   },
 })
 
@@ -191,6 +205,7 @@ function loadCases(): Case[] {
     const wanted = args.category.split(",")
     cases = cases.filter(c => wanted.includes(c.category))
   }
+  if (args.quick) cases = quickSample(cases)
   if (args.limit) cases = cases.slice(0, Number(args.limit))
   return cases
 }
@@ -198,6 +213,21 @@ function loadCases(): Case[] {
 function fullContext(ctx: Partial<ChatContext> | undefined): ChatContext | null {
   if (!ctx) return null
   return { platform: "whatsapp", q1: "", q2: "", q3: "no", q4: "not_sure", q5: "normal", savedAt: 0, ...ctx }
+}
+
+const CONTEXT_MODES = ["answers", "none", "profile"]
+
+/** What the extension would know about the chat, by --context (see the options above). */
+function caseContext(c: Case): ChatContext | null {
+  if (args.context === "answers") return fullContext(c.context)
+  // With no form, a new chat only tells the model the site (as the engine does)
+  const platform = (c.context?.platform ?? "whatsapp") as Platform
+  const siteOnly: ChatContext | null = platform === "whatsapp" || platform === "web"
+    ? null : { platform, q1: "", q2: "", q3: "", q4: "", q5: "", savedAt: 0 }
+  if (args.context === "none") return siteOnly
+  const now = Date.now()
+  const lines = (c.recent ?? []).map(m => ({ ...m, at: now }))
+  return contextFrom(workOutProfile(lines, now), lines, platform, now) ?? siteOnly
 }
 
 const pct = (n: number, d: number) => (d === 0 ? "  –  " : `${((100 * n) / d).toFixed(1).padStart(5)}%`)
@@ -310,10 +340,13 @@ async function main() {
     throw new Error(`The ${backend.id} backend isn't ready (${status.state}${status.detail ? ": " + status.detail : ""})` +
       (backend.id === "ollama" ? " — run: ollama serve, and ollama pull gemma3:4b" : ""))
   }
+  const repeat = Number(args.repeat)
+  if (!Number.isInteger(repeat) || repeat < 1) throw new Error("--repeat must be a whole number, 1 or more")
+  if (!CONTEXT_MODES.includes(args.context!)) throw new Error(`--context must be one of ${CONTEXT_MODES.join(", ")}`)
   const sensitivity = args.sensitivity as Sensitivity
   if (!SENSITIVITIES.includes(sensitivity)) throw new Error(`--sensitivity must be one of ${SENSITIVITIES.join(", ")}`)
   const model = (status.model ? `${backend.id} · ${status.model}` : backend.id) +
-    (sensitivity === "balanced" ? "" : ` · ${sensitivity}`)
+    (sensitivity === "balanced" ? "" : ` · ${sensitivity}`) + (args.context === "answers" ? "" : ` · context ${args.context}`)
 
   process.stdout.write(`Loading ${model}… `)
   await backend.warm()
@@ -331,9 +364,18 @@ async function main() {
       continue
     }
     try {
-      const ctx    = fullContext(c.context)
+      const ctx    = caseContext(c)
       const result = await backend.judge(c.text, ctx, recentOf(c), { timeoutMs: 120_000, sensitivity })
       const outcome: Outcome = { case: c, result, ms: performance.now() - start }
+      // Same message, same inputs, again: does the answer stay the same?
+      if (repeat > 1) {
+        outcome.repeats = [result.tone]
+        for (let r = 1; r < repeat; r++) {
+          try {
+            outcome.repeats.push((await backend.judge(c.text, ctx, recentOf(c), { timeoutMs: 120_000, sensitivity })).tone)
+          } catch (_) { /* a failed repeat isn't a changed answer */ }
+        }
+      }
       if (args.advice && result.tone !== "green") {
         const adviceStart = performance.now()
         const advice = await backend.advise(c.text, result, ctx, args.style as SuggestionStyle, recentOf(c), { timeoutMs: 120_000 })
@@ -354,10 +396,11 @@ async function main() {
   const before = args.compare ? previousRun(outDir, cases) : null
   const now = metrics(outcomes)
   const missed = reportTargets(now, before, backend.id === "ollama")
+  const steady = repeat > 1 ? reportStability(outcomes, repeat) : undefined
 
   mkdirSync(outDir, { recursive: true })
   const file = path.join(outDir, `${new Date().toISOString().replace(/[:.]/g, "-")}.json`)
-  writeFileSync(file, JSON.stringify({ backend: backend.id, model, sensitivity, summary, metrics: now, outcomes }, null, 2))
+  writeFileSync(file, JSON.stringify({ backend: backend.id, model, sensitivity, summary, metrics: now, stability: steady, outcomes }, null, 2))
   console.log(`\nSaved ${path.relative(process.cwd(), file)}`)
   if (args.check && missed.length) {
     console.error(`\nMissed: ${missed.join(", ")}`)
@@ -369,6 +412,19 @@ main().catch(err => {
   console.error(err.message)
   process.exit(1)
 })
+
+/** With --repeat: how often the same message got a different answer. */
+function reportStability(outcomes: Outcome[], repeat: number): Stability {
+  const runs = new Map(outcomes.filter(o => o.repeats).map(o => [o.case.id, o.repeats!]))
+  const s = stability(runs)
+  console.log(`\nStability over ${repeat} runs: ${s.n - s.unstable}/${s.n} always the same` +
+    ` · tone changed ${pct(s.unstable, s.n).trim()} · flipped between fine and flagged ${pct(s.flagFlips, s.n).trim()}`)
+  for (const id of s.unstableIds) {
+    const o = outcomes.find(o => o.case.id === id)!
+    console.log(`  #${id} [${o.case.category}] ${o.repeats!.join(" → ")}: ${JSON.stringify(o.case.text)}`)
+  }
+  return s
+}
 
 /** Same language, as far as the detector can tell (unsure counts as a match). */
 function sameLanguage(a: string, b: string) {
